@@ -28,7 +28,7 @@ response as soon as possible; fixes are released as a new image and noted in the
   `wasm-unsafe-eval` for the decoder), Trusted Types with no policy allowed (every HTML sink throws), COOP/COEP/CORP,
   `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, a Permissions-Policy that disables all device features.
   Scripts, styles and the `.wasm` file are pinned by SRI hashes.
-- **Hardened container.** nginx-unprivileged as UID 101, read-only root filesystem, only `/tmp` as tmpfs
+- **Hardened container.** Alpine with the Alpine-maintained nginx package, running as UID 101, read-only root filesystem, only `/tmp` as tmpfs
   (`noexec`), all capabilities dropped, `no-new-privileges`, CPU/memory/PID limits, no published port, internal
   network without egress, no shell in the healthcheck, no version in headers.
 - **Supply chain.** One runtime dependency (`zxing-wasm`); the QR encoder is vendored and its hash is checked in a

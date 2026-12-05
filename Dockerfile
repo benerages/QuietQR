@@ -38,22 +38,25 @@ RUN npm run typecheck \
 
 # ---------------------------------------------------------------------------
 # Stage 2: Runtime (nur nginx + statische Dateien, keine Node-Laufzeit)
+#
+# Basis ist Alpine mit dem nginx-Paket aus Alpine main: Das Alpine-Security-
+# Team spielt Korrekturen schnell nach. (nginxinc/nginx-unprivileged wurde
+# nicht zeitnah neu gebaut; Grype meldete kritische nginx-CVEs.)
+# Den «unprivileged»-Teil übernehmen wir selbst: Betrieb als UID 101 ohne
+# Schreibrechte, Port 8080, alle Laufzeitpfade auf /tmp (siehe nginx.conf).
 # ---------------------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 
-USER root
-
-# Sicherheitskorrekturen von Alpine einspielen: Das Upstream-Image wird nicht
-# bei jeder Alpine-Korrektur neu gebaut. apk prüft die Paketsignaturen.
-# Kompromiss: Das Image hängt damit auch vom Build-Zeitpunkt ab, nicht nur vom
-# gepinnten Digest (SBOM und Signatur halten den tatsächlichen Stand fest).
-RUN apk upgrade --no-cache
-
-# Mitgelieferte Beispielkonfiguration, Standardseiten und Entrypoint-Skripte
-# entfernen: Die Skripte würden zur Laufzeit Konfigurationsdateien
-# umschreiben wollen, was im read-only Container weder nötig noch erwünscht ist.
-RUN rm -rf /etc/nginx/conf.d /usr/share/nginx/html/* /docker-entrypoint.d /docker-entrypoint.sh \
- && mkdir -p /etc/nginx/snippets
+# Sicherheitskorrekturen einspielen und nginx installieren; apk prüft die
+# Paketsignaturen. Kompromiss: Das Image hängt damit auch vom Build-Zeitpunkt
+# ab, nicht nur vom gepinnten Digest (SBOM und Signatur halten den Stand fest).
+# Anschliessend: Standardkonfiguration und -seiten entfernen; prüfen, dass
+# .wasm mit dem richtigen MIME-Typ ausgeliefert wird (Rücklesetest).
+RUN apk upgrade --no-cache \
+ && apk add --no-cache nginx \
+ && rm -rf /etc/nginx/http.d /etc/nginx/conf.d /etc/nginx/nginx.conf /usr/share/nginx/html /var/www \
+ && mkdir -p /etc/nginx/snippets /usr/share/nginx/html \
+ && grep -Eq '^[[:space:]]*application/wasm[[:space:]]+wasm;' /etc/nginx/mime.types
 
 # Konfiguration und Inhalte gehören root und sind für nginx (UID 101) nur lesbar.
 COPY --chown=root:root nginx/nginx.conf /etc/nginx/nginx.conf
@@ -65,7 +68,8 @@ RUN chmod -R a=rX,u+w /usr/share/nginx/html /etc/nginx
 USER 101:101
 
 # Konfiguration bereits beim Build prüfen – als derselbe Benutzer wie zur Laufzeit.
-RUN nginx -t -c /etc/nginx/nginx.conf
+# «-e stderr»: das einkompilierte Fehlerprotokoll (/var/log/nginx) nie öffnen.
+RUN nginx -e stderr -t -c /etc/nginx/nginx.conf
 
 EXPOSE 8080
 STOPSIGNAL SIGQUIT
@@ -74,4 +78,4 @@ STOPSIGNAL SIGQUIT
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 
-ENTRYPOINT ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["nginx", "-e", "stderr", "-g", "daemon off;"]

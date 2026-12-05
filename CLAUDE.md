@@ -53,7 +53,7 @@ lesen, *bevor* dekodiert wird); SVG-Uploads ablehnen; jedes Bild über `createIm
 dekodieren und als neues PNG rendern (Metadaten fallen weg); im SVG-Export nur diese neu
 gerenderte PNG-Data-URL einbetten, nie Fremd-SVG oder externe Referenzen.
 
-**Webserver:** nginx-unprivileged. Strikte CSP ohne `unsafe-inline`/`unsafe-eval`
+**Webserver:** nginx, unprivilegiert (UID 101). Strikte CSP ohne `unsafe-inline`/`unsafe-eval`
 (mit WASM nur `wasm-unsafe-eval`), dazu Trusted Types. COOP, CORP, COEP, nosniff,
 `Referrer-Policy: no-referrer`, restriktive Permissions-Policy. **HSTS setzt nur NPMplus.**
 Keine externen Ressourcen (keine CDNs, Fonts, Telemetrie). SRI. Keine Versionsangaben.
@@ -120,8 +120,12 @@ Lizenz: **MIT**.
   fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
   PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).
 - E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
-- Base-Images: `node:26-trixie-slim` (nur Build, `--platform=$BUILDPLATFORM` → läuft nativ) und
-  `nginxinc/nginx-unprivileged:stable-alpine-slim`, per Multi-Arch-Index-Digest gepinnt; Renovate aktualisiert.
+- Base-Images: `node:26-trixie-slim` (nur Build, `--platform=$BUILDPLATFORM` → läuft nativ) und `alpine:3.24`
+  (Laufzeit), per Multi-Arch-Index-Digest gepinnt; Renovate aktualisiert.
+- Laufzeit **Alpine + nginx aus Alpine main** statt `nginxinc/nginx-unprivileged` (Entscheid Nutzer): Das
+  Upstream-Image wurde nicht zeitnah neu gebaut, Grype meldete 5 kritische nginx-CVEs (nginx.org-Paket 1.30.6).
+  Unprivileged-Betrieb selbst umgesetzt (UID 101, Port 8080, Pfade auf /tmp, `nginx -e stderr`); Build prüft, dass
+  `mime.types` `application/wasm` enthält. `apk upgrade` beim Build.
 - Lint: **Biome** (eine Abhängigkeit, kein Plugin-Ökosystem) statt ESLint, weil typescript-eslint TypeScript 7 nicht
   unterstützt. Lint + Format für TS/JS/CSS/JSON/YAML, Markdown ausgenommen; `useLiteralKeys` aus (Konflikt mit
   `noPropertyAccessFromIndexSignature`). Bewusste Ausnahmen per `biome-ignore` mit Begründung.
@@ -130,8 +134,7 @@ Lizenz: **MIT**.
 - Image: CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer), nur bei Push auf `main` (Tag
   `edge`) und Tags `v*.*.*` (`x.y.z`, `x.y`, `latest`); immer auch `sha-<commit>`. Reihenfolge: pushen → Grype je
   Plattform → Syft-SBOM je Plattform → `cosign sign` + `cosign attest` (keyless, Sigstore) → `cosign verify`.
-  Signatur heisst also «Scans bestanden». Runtime-Stage führt `apk upgrade --no-cache` aus, weil das Upstream-Image
-  nicht bei jeder Alpine-Korrektur neu gebaut wird (erster CI-Lauf: Grype-Befund «high» mit Korrektur). Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
+  Signatur heisst also «Scans bestanden». Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
 - CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
   keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.

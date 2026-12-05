@@ -26,7 +26,7 @@ services:
     container_name: quietqr
     restart: unless-stopped
 
-    # Non-root (nginx-unprivileged), no privilege escalation, no capabilities.
+    # Non-root (UID 101), no privilege escalation, no capabilities.
     user: "101:101"
     cap_drop:
       - ALL

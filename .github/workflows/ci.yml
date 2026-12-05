@@ -127,6 +127,34 @@ jobs:
           provenance: false
           sbom: false
 
+      - name: Rauchtest (gehärtet wie in compose.yaml)
+        run: |
+          docker run -d --name smoke \
+            --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid,nodev \
+            --user 101:101 --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 64m --pids-limit 64 --health-interval 2s \
+            -p 127.0.0.1:18080:8080 quietqr:ci
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = healthy ] && break
+            sleep 1
+          done
+          base=http://127.0.0.1:18080
+          fail() { echo "::error::$1"; docker logs smoke; exit 1; }
+          [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = healthy ] || fail "Container nicht healthy"
+          curl -fsS "$base/healthz" | grep -qx ok || fail "/healthz"
+          headers=$(curl -fsSI "$base/")
+          grep -qi "^content-security-policy: default-src 'none'" <<<"$headers" || fail "CSP fehlt"
+          grep -qi '^cross-origin-embedder-policy: require-corp' <<<"$headers" || fail "COEP fehlt"
+          grep -qi '^strict-transport-security' <<<"$headers" && fail "HSTS darf der Container nicht setzen"
+          grep -qi '^server: nginx/' <<<"$headers" && fail "Versionsangabe im Server-Header"
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/")" = 405 ] || fail "POST nicht 405"
+          js=$(curl -fsS "$base/" | grep -o 'assets/[^"]*\.js' | head -1)
+          wasm=$(curl -fsS "$base/$js" | grep -o '/assets/zxing_reader-[^"]*\.wasm' | head -1)
+          [ -n "$wasm" ] || fail ".wasm-Verweis nicht gefunden"
+          curl -fsSI "$base$wasm" | grep -qi '^content-type: application/wasm' || fail ".wasm ohne application/wasm"
+          if docker logs smoke 2>&1 | grep -E '\[(emerg|alert|crit)\]'; then fail "nginx meldet Fehler"; fi
+          docker rm -f smoke > /dev/null
+
       - name: Grype-Scan
         id: grype
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
