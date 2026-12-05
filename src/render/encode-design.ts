@@ -9,7 +9,7 @@
  *   MAX_EXTRA_VERSIONS grössere Version gewählt, sofern das Logo dadurch
  *   deutlich (≥ 25 %) mehr Fläche erhält.
  */
-import { encodeQr, type EccLevel, type EncodeResult } from '../qr/encode.ts';
+import { type EccLevel, type EncodeResult, encodeQr } from '../qr/encode.ts';
 import type { Design } from './design.ts';
 import { clampLogoArea, effectiveEcc, minVersionForLogo, placeLogo } from './logo-layout.ts';
 
@@ -27,7 +27,11 @@ export interface DesignEncodeResult {
 /**
  * @param logoAspect Seitenverhältnis (Breite/Höhe) des Logos oder null ohne Logo.
  */
-export function encodeForDesign(payload: string, design: Readonly<Design>, logoAspect: number | null): DesignEncodeResult {
+export function encodeForDesign(
+  payload: string,
+  design: Readonly<Design>,
+  logoAspect: number | null,
+): DesignEncodeResult {
   const requestedEcc = effectiveEcc(design.ecc, logoAspect !== null);
   if (logoAspect === null) {
     return { qr: encodeQr(payload, requestedEcc), requestedEcc, enlargedForLogo: false };

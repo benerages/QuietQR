@@ -13,7 +13,7 @@ import {
   functionModules,
   sizeOfVersion,
 } from '../src/qr/codewords.ts';
-import { eccLevels, type EccLevel } from '../src/qr/encode.ts';
+import { type EccLevel, eccLevels } from '../src/qr/encode.ts';
 import { qrcodegen } from '../src/qr/vendor/qrcodegen.ts';
 
 interface VendorPrivate {
@@ -32,14 +32,22 @@ const eccMap: Record<EccLevel, qrcodegen.QrCode.Ecc> = {
 
 function maskBit(mask: number, x: number, y: number): boolean {
   switch (mask) {
-    case 0: return (x + y) % 2 === 0;
-    case 1: return y % 2 === 0;
-    case 2: return x % 3 === 0;
-    case 3: return (x + y) % 3 === 0;
-    case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
-    case 5: return ((x * y) % 2) + ((x * y) % 3) === 0;
-    case 6: return (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
-    default: return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
+    case 0:
+      return (x + y) % 2 === 0;
+    case 1:
+      return y % 2 === 0;
+    case 2:
+      return x % 3 === 0;
+    case 3:
+      return (x + y) % 3 === 0;
+    case 4:
+      return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+    case 5:
+      return ((x * y) % 2) + ((x * y) % 3) === 0;
+    case 6:
+      return (((x * y) % 2) + ((x * y) % 3)) % 2 === 0;
+    default:
+      return (((x + y) % 2) + ((x * y) % 3)) % 2 === 0;
   }
 }
 
@@ -106,7 +114,10 @@ describe('Codewort-Zuordnung', () => {
         };
         expect(read(4), `v${version}`).toBe(0b0100);
         expect(read(countBits), `v${version}`).toBe(bytes.length);
-        expect(Array.from({ length: bytes.length }, () => read(8)), `v${version}`).toEqual(bytes);
+        expect(
+          Array.from({ length: bytes.length }, () => read(8)),
+          `v${version}`,
+        ).toEqual(bytes);
 
         // ECC-Teil jedes Blocks muss zu seinen Daten passen.
         const divisor = vendor.reedSolomonComputeDivisor(layout.eccPerBlock);

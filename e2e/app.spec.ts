@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { type Download, expect, type Page, test } from '@playwright/test';
 import { contentTypes } from '../src/content/index.ts';
 import { decodeImageFile, logoPng, utf8 } from './helpers.ts';
 
@@ -156,7 +156,7 @@ test('SVG als Logo wird abgelehnt, auch mit falscher Endung', async ({ page }) =
 });
 
 test('kleine Druckgrösse: Hinweis auf zu kleine Module', async ({ page }) => {
-  await page.fill('#f-url-url', 'https://example.ch/' + 'x'.repeat(200));
+  await page.fill('#f-url-url', `https://example.ch/${'x'.repeat(200)}`);
   await page.selectOption('#export-print-size', '20');
   await expect(page.locator('#export-print-info')).toContainText('schwer lesbar');
   await page.selectOption('#export-print-size', '100');

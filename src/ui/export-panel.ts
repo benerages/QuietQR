@@ -1,14 +1,13 @@
-import { t, type MessageKey } from '../i18n/index.ts';
 import { downloadBlob } from '../export/download.ts';
-import { exportFilename, type ExportFormat } from '../export/filename.ts';
+import { type ExportFormat, exportFilename } from '../export/filename.ts';
 import { buildPdf } from '../export/pdf.ts';
 import {
   DEFAULT_PRINT_MM,
   isPrintSize,
   MIN_MODULE_MM,
   moduleSizeMm,
-  printSizesMm,
   type PrintSizeMm,
+  printSizesMm,
 } from '../export/print-size.ts';
 import {
   bitmapToPdfImage,
@@ -19,10 +18,11 @@ import {
   renderCanvas,
 } from '../export/raster.ts';
 import { svgString } from '../export/svg-string.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
 import type { Design } from '../render/design.ts';
 import type { LogoImage, SvgModel } from '../render/svg-model.ts';
 import { ensureReader } from '../verify/load-wasm.ts';
-import { readback, type ReadbackResult } from '../verify/readback.ts';
+import { type ReadbackResult, readback } from '../verify/readback.ts';
 import { suggestions } from '../verify/suggestions.ts';
 import { el, replaceChildren } from './dom.ts';
 
@@ -230,7 +230,11 @@ export class ExportPanel {
     }
     this.verifyStatus.textContent = '';
     const key: MessageKey =
-      result.status === 'mismatch' ? 'verify.mismatch' : result.status === 'not-found' ? 'verify.notFound' : 'verify.unavailable';
+      result.status === 'mismatch'
+        ? 'verify.mismatch'
+        : result.status === 'not-found'
+          ? 'verify.notFound'
+          : 'verify.unavailable';
     this.showAlert(key, input);
   }
 

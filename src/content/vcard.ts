@@ -1,21 +1,9 @@
 import type { ContentType, FieldError, FieldSpec, Message } from './types.ts';
-import {
-  checkText,
-  fieldError,
-  isValidEmail,
-  isValidPhone,
-  normalizePhone,
-  parseWebUrl,
-  str,
-} from './validate.ts';
+import { checkText, fieldError, isValidEmail, isValidPhone, normalizePhone, parseWebUrl, str } from './validate.ts';
 
 /** Maskierung von Textwerten nach RFC 2426 (vCard 3.0), Abschnitt 4. */
 export function escapeVcard(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\n/g, '\\n');
+  return value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
 const MAX = 200;

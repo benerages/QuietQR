@@ -11,7 +11,10 @@ function parseCoordinate(raw: string, limit: number): number | null {
 
 /** Ohne Exponentialschreibweise und ohne überflüssige Nullen. */
 function formatCoordinate(value: number): string {
-  return value.toFixed(7).replace(/\.?0+$/, '').replace(/^-0$/, '0');
+  return value
+    .toFixed(7)
+    .replace(/\.?0+$/, '')
+    .replace(/^-0$/, '0');
 }
 
 /** Geo-URI nach RFC 5870: geo:<Breite>,<Länge> (WGS 84). */
@@ -20,7 +23,15 @@ export const geoContent: ContentType = {
   labelKey: 'type.geo',
   fields: [
     { name: 'lat', labelKey: 'field.geo.lat', kind: 'text', required: true, maxLength: 16, inputMode: 'decimal' },
-    { name: 'lon', labelKey: 'field.geo.lon', kind: 'text', required: true, maxLength: 16, inputMode: 'decimal', helpKey: 'help.geo' },
+    {
+      name: 'lon',
+      labelKey: 'field.geo.lon',
+      kind: 'text',
+      required: true,
+      maxLength: 16,
+      inputMode: 'decimal',
+      helpKey: 'help.geo',
+    },
   ],
   defaults: { lat: '', lon: '' },
 

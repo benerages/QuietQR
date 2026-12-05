@@ -77,7 +77,10 @@ for (const file of files.filter((f) => /\.(?:js|css|html)$/.test(f))) {
 }
 
 // 6. WebAssembly per SRI verankert
-const scripts = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
+const scripts = files
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => readFileSync(f, 'utf8'))
+  .join('\n');
 const wasmFiles = files.filter((f) => f.endsWith('.wasm'));
 for (const file of wasmFiles) {
   const hash = createHash('sha384').update(readFileSync(file)).digest('base64');

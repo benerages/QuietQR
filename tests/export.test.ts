@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { exportFilename, safeStem } from '../src/export/filename.ts';
 import { arcToCubics, parsePath, type Segment } from '../src/export/path.ts';
 import { buildPdf, contentStream, num, type PdfImage } from '../src/export/pdf.ts';
-import { isPrintSize, MIN_MODULE_MM, moduleSizeMm, printSizesMm, type PrintSizeMm } from '../src/export/print-size.ts';
+import { isPrintSize, MIN_MODULE_MM, moduleSizeMm, type PrintSizeMm, printSizesMm } from '../src/export/print-size.ts';
 import { svgString, xmlEscape } from '../src/export/svg-string.ts';
 import { encodeQr } from '../src/qr/encode.ts';
-import { defaultDesign, finderShapes, moduleShapes, type Design } from '../src/render/design.ts';
+import { type Design, defaultDesign, finderShapes, moduleShapes } from '../src/render/design.ts';
 import { encodeForDesign } from '../src/render/encode-design.ts';
 import { buildSvgModel, type LogoImage, type SvgModel } from '../src/render/svg-model.ts';
 import { suggestions } from '../src/verify/suggestions.ts';
@@ -226,7 +226,10 @@ describe('SVG-Export', () => {
   it('lehnt manipulierte Modelle ab', () => {
     const m = model({}, true);
     if (m.logo === null) throw new Error('kein Logo');
-    const evil: SvgModel = { ...m, logo: { ...m.logo, image: { ...m.logo.image, href: 'https://evil.example/x.png' } } };
+    const evil: SvgModel = {
+      ...m,
+      logo: { ...m.logo, image: { ...m.logo.image, href: 'https://evil.example/x.png' } },
+    };
     expect(() => svgString(evil, 'x', 100)).toThrow();
     expect(() => svgString({ ...m, foreground: 'red"/><script>' }, 'x', 100)).toThrow();
   });
@@ -268,7 +271,7 @@ describe('Druckgrösse', () => {
   });
 
   it('Modulgrösse: kleine Drucke werden erkannt', () => {
-    const m = model({}, false, 'https://example.ch/' + 'x'.repeat(300));
+    const m = model({}, false, `https://example.ch/${'x'.repeat(300)}`);
     expect(moduleSizeMm(100, m.size)).toBeCloseTo(100 / m.size, 10);
     expect(moduleSizeMm(20, m.size)).toBeLessThan(MIN_MODULE_MM);
   });

@@ -13,16 +13,18 @@
 import { isPngDataUrl, type LogoImage } from '../render/svg-model.ts';
 import {
   checkFileSize,
+  type InspectError,
   inspectImage,
   LOGO_MAX_DIMENSION,
   mimeOf,
   normalizedSize,
-  type InspectError,
 } from './inspect.ts';
 
 export type LoadError = InspectError | 'decode';
 
-export type LoadResult = { readonly ok: true; readonly logo: LogoImage } | { readonly ok: false; readonly error: LoadError };
+export type LoadResult =
+  | { readonly ok: true; readonly logo: LogoImage }
+  | { readonly ok: false; readonly error: LoadError };
 
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

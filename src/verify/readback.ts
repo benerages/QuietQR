@@ -9,7 +9,7 @@
  * - tryInvert ist aus: Viele Handy-Scanner lesen invertierte Codes nicht,
  *   also soll auch die Prüfung sie nicht «wohlwollend» akzeptieren.
  */
-import { prepareZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader';
+import { prepareZXingModule, type ReaderOptions, readBarcodes } from 'zxing-wasm/reader';
 
 export const readerOptions: ReaderOptions = {
   formats: ['QRCode'],

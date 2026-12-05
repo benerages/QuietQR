@@ -1,7 +1,15 @@
 import type { QrMatrix } from '../qr/encode.ts';
 import { isHexColor } from './color.ts';
 import { clampQuietZone, type Design, type FinderShape, type ModuleShape } from './design.ts';
-import { fitLogo, inBox, logoInset, placeLogo, type LogoPlacement, type LogoPlate, type ModuleRect } from './logo-layout.ts';
+import {
+  fitLogo,
+  inBox,
+  type LogoPlacement,
+  type LogoPlate,
+  logoInset,
+  type ModuleRect,
+  placeLogo,
+} from './logo-layout.ts';
 
 /**
  * Bereits normalisiertes Logo: ein von der Anwendung selbst neu gerendertes PNG

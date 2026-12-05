@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { contentTypes } from '../src/content/index.ts';
 import { encodeQr, type QrMatrix } from '../src/qr/encode.ts';
-import { bytesEqual, initReader, readback, type Pixels } from '../src/verify/readback.ts';
+import { bytesEqual, initReader, type Pixels, readback } from '../src/verify/readback.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -56,7 +56,12 @@ describe('Rücklese-Prüfung (zxing-wasm)', () => {
   });
 
   it('liest alle Inhaltstypen mit Sonderzeichen exakt zurück', async () => {
-    const wifi = contentTypes.wifi.encode({ ssid: 'Café;Netz,"1"\\', security: 'wpa2', password: 'pa:ss;w,o"rd', hidden: true });
+    const wifi = contentTypes.wifi.encode({
+      ssid: 'Café;Netz,"1"\\',
+      security: 'wpa2',
+      password: 'pa:ss;w,o"rd',
+      hidden: true,
+    });
     const vcard = contentTypes.vcard.encode({
       firstName: 'Anna;Maria',
       lastName: 'Müller, Dr.',

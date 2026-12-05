@@ -50,7 +50,9 @@ export function createField(prefix: string, spec: FieldSpec, value: FieldValue, 
       const select = el(
         'select',
         { attrs: { id, name: spec.name } },
-        (spec.options ?? []).map((option) => el('option', { text: t(option.labelKey), attrs: { value: option.value } })),
+        (spec.options ?? []).map((option) =>
+          el('option', { text: t(option.labelKey), attrs: { value: option.value } }),
+        ),
       );
       select.value = typeof value === 'string' ? value : '';
       select.addEventListener('change', () => events.onInput(spec.name, select.value));

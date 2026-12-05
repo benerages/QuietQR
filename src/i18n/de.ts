@@ -98,8 +98,7 @@ export const de = {
     'Die Adresse enthält internationale Zeichen und lautet technisch «{host}». Prüfe, ob das die erwartete Domain ist.',
   'warning.wifi.ssidSpaces': 'Die SSID beginnt oder endet mit einem Leerzeichen. Stimmt das?',
   'warning.wifi.open': 'Offenes WLAN: Der Datenverkehr ist nicht verschlüsselt.',
-  'warning.wifi.wpa3':
-    'Nicht alle Geräte erkennen reine WPA3-Codes. Bei Problemen «WPA2/WPA3 (Mischbetrieb)» wählen.',
+  'warning.wifi.wpa3': 'Nicht alle Geräte erkennen reine WPA3-Codes. Bei Problemen «WPA2/WPA3 (Mischbetrieb)» wählen.',
   'warning.phone.international': 'Ohne Ländervorwahl (z. B. +41) funktioniert die Nummer nur im Inland.',
 
   // Gestaltung

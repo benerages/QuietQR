@@ -1,5 +1,5 @@
-import { contentTypes, contentTypeIds, type ContentTypeId, type FieldValue } from '../content/index.ts';
-import { defaultDesign, type Design } from '../render/design.ts';
+import { type ContentTypeId, contentTypeIds, contentTypes, type FieldValue } from '../content/index.ts';
+import { type Design, defaultDesign } from '../render/design.ts';
 import type { LogoImage } from '../render/svg-model.ts';
 
 /**

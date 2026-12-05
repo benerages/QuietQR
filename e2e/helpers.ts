@@ -32,7 +32,11 @@ function crc32(data: Uint8Array): number {
 }
 
 /** Erzeugt ein RGBA-PNG – für Logo-Testdateien ohne eingecheckte Binärdateien. */
-export function makePng(width: number, height: number, rgba: (x: number, y: number) => [number, number, number, number]): Buffer {
+export function makePng(
+  width: number,
+  height: number,
+  rgba: (x: number, y: number) => [number, number, number, number],
+): Buffer {
   const chunk = (type: string, data: Buffer): Buffer => {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);

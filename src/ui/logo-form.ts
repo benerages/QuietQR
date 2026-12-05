@@ -1,8 +1,8 @@
-import { t, type MessageKey } from '../i18n/index.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
 import { LOGO_MAX_BYTES, LOGO_MAX_DIMENSION } from '../logo/inspect.ts';
-import { loadLogo, type LoadError } from '../logo/load.ts';
+import { type LoadError, loadLogo } from '../logo/load.ts';
 import type { Design } from '../render/design.ts';
-import { clampLogoArea, LOGO_AREA_MAX, LOGO_AREA_MIN, logoPlates, type LogoPlate } from '../render/logo-layout.ts';
+import { clampLogoArea, LOGO_AREA_MAX, LOGO_AREA_MIN, type LogoPlate, logoPlates } from '../render/logo-layout.ts';
 import type { LogoImage } from '../render/svg-model.ts';
 import { el } from './dom.ts';
 import type { Store } from './state.ts';

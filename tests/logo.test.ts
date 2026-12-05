@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { detectFormat, inspectImage, LOGO_MAX_BYTES, normalizedSize } from '../src/logo/inspect.ts';
 import { damageOfRect, sizeOfVersion } from '../src/qr/codewords.ts';
 import { encodeQr } from '../src/qr/encode.ts';
-import { defaultDesign, type Design } from '../src/render/design.ts';
+import { type Design, defaultDesign } from '../src/render/design.ts';
 import { encodeForDesign } from '../src/render/encode-design.ts';
 import {
   allowedDamage,
@@ -29,17 +29,37 @@ const u32be = (v: number): number[] => [(v >>> 24) & 255, (v >>> 16) & 255, (v >
 const u16be = (v: number): number[] => [(v >>> 8) & 255, v & 255];
 
 function png(width: number, height: number): Uint8Array {
-  return bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], u32be(13), 'IHDR', u32be(width), u32be(height), [8, 6, 0, 0, 0], [0, 0, 0, 0]);
+  return bytes(
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    u32be(13),
+    'IHDR',
+    u32be(width),
+    u32be(height),
+    [8, 6, 0, 0, 0],
+    [0, 0, 0, 0],
+  );
 }
 
 function jpeg(width: number, height: number, sof = 0xc0): Uint8Array {
   return bytes(
     [0xff, 0xd8],
-    [0xff, 0xe0], u16be(16), 'JFIF', [0, 1, 1, 0, 0, 1, 0, 1, 0, 0],
+    [0xff, 0xe0],
+    u16be(16),
+    'JFIF',
+    [0, 1, 1, 0, 0, 1, 0, 1, 0, 0],
     [0xff, 0xff, 0xff], // Füllbytes vor dem nächsten Marker sind erlaubt
-    [0xdb], u16be(4), [0, 0],
-    [0xff, sof], u16be(17), [8], u16be(height), u16be(width), [3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1],
-    [0xff, 0xda], u16be(8), [1, 1, 0, 0, 0x3f, 0],
+    [0xdb],
+    u16be(4),
+    [0, 0],
+    [0xff, sof],
+    u16be(17),
+    [8],
+    u16be(height),
+    u16be(width),
+    [3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1],
+    [0xff, 0xda],
+    u16be(8),
+    [1, 1, 0, 0, 0x3f, 0],
   );
 }
 
@@ -56,7 +76,18 @@ function webpLossless(w: number, h: number): Uint8Array {
 }
 
 const webpExtended = (w: number, h: number): Uint8Array =>
-  riff('VP8X', [0x10, 0, 0, 0, (w - 1) & 255, ((w - 1) >> 8) & 255, ((w - 1) >> 16) & 255, (h - 1) & 255, ((h - 1) >> 8) & 255, ((h - 1) >> 16) & 255]);
+  riff('VP8X', [
+    0x10,
+    0,
+    0,
+    0,
+    (w - 1) & 255,
+    ((w - 1) >> 8) & 255,
+    ((w - 1) >> 16) & 255,
+    (h - 1) & 255,
+    ((h - 1) >> 8) & 255,
+    ((h - 1) >> 16) & 255,
+  ]);
 
 describe('Logo: Format per Magic Bytes', () => {
   it.each([
@@ -120,7 +151,10 @@ describe('Logo: Format per Magic Bytes', () => {
 
   it.each([
     ['PNG abgeschnitten', png(10, 10).slice(0, 20)],
-    ['PNG ohne IHDR zuerst', bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], u32be(13), 'tEXt', new Array(17).fill(0))],
+    [
+      'PNG ohne IHDR zuerst',
+      bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], u32be(13), 'tEXt', new Array(17).fill(0)),
+    ],
     ['PNG mit Breite 0', png(0, 10)],
     ['JPEG ohne SOF vor SOS', bytes([0xff, 0xd8, 0xff, 0xda], u16be(8), [1, 1, 0, 0, 0x3f, 0])],
     ['JPEG mit Höhe 0 (DNL)', jpeg(100, 0)],
@@ -310,7 +344,8 @@ describe('SVG-Modell mit Logo', () => {
     const plain = buildSvgModel(matrix, design);
     const all = squares(plain.modulesPath).reduce((sum, r) => sum + r.w, 0);
     let hidden = 0;
-    for (let y = 0; y < matrix.size; y++) for (let x = 0; x < matrix.size; x++) if (matrix.isDark(x, y) && inBox(box, x, y)) hidden++;
+    for (let y = 0; y < matrix.size; y++)
+      for (let x = 0; x < matrix.size; x++) if (matrix.isDark(x, y) && inBox(box, x, y)) hidden++;
     expect(drawn).toBe(all - hidden);
     expect(model.findersPath).toBe(plain.findersPath);
   });

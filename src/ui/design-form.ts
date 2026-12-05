@@ -1,15 +1,15 @@
-import { t, type MessageKey } from '../i18n/index.ts';
-import { eccLevels, type EccLevel } from '../qr/encode.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
+import { type EccLevel, eccLevels } from '../qr/encode.ts';
 import { checkContrast, isHexColor } from '../render/color.ts';
 import {
   clampQuietZone,
+  type Design,
+  type FinderShape,
   finderShapes,
+  type ModuleShape,
   moduleShapes,
   QUIET_ZONE_MAX,
   QUIET_ZONE_MIN,
-  type Design,
-  type FinderShape,
-  type ModuleShape,
 } from '../render/design.ts';
 import { el, replaceChildren, setAttributes } from './dom.ts';
 import type { Store } from './state.ts';
@@ -80,8 +80,12 @@ export class DesignForm {
 
     this.contrastStatus = el('div', { className: 'contrast-status', attrs: { role: 'status' } });
 
-    this.eccSelect = selectOf<EccLevel>('design-ecc', eccLevels, (v) => `option.ecc.${v}`, design.ecc, (v) =>
-      store.setDesign({ ecc: v }),
+    this.eccSelect = selectOf<EccLevel>(
+      'design-ecc',
+      eccLevels,
+      (v) => `option.ecc.${v}`,
+      design.ecc,
+      (v) => store.setDesign({ ecc: v }),
     );
     this.eccNote = el('p', {
       className: 'field-help',
@@ -99,15 +103,23 @@ export class DesignForm {
         field(
           'design-module',
           'design.moduleShape',
-          selectOf<ModuleShape>('design-module', moduleShapes, (v) => `option.module.${v}`, design.moduleShape, (v) =>
-            store.setDesign({ moduleShape: v }),
+          selectOf<ModuleShape>(
+            'design-module',
+            moduleShapes,
+            (v) => `option.module.${v}`,
+            design.moduleShape,
+            (v) => store.setDesign({ moduleShape: v }),
           ),
         ),
         field(
           'design-finder',
           'design.finderShape',
-          selectOf<FinderShape>('design-finder', finderShapes, (v) => `option.finder.${v}`, design.finderShape, (v) =>
-            store.setDesign({ finderShape: v }),
+          selectOf<FinderShape>(
+            'design-finder',
+            finderShapes,
+            (v) => `option.finder.${v}`,
+            design.finderShape,
+            (v) => store.setDesign({ finderShape: v }),
           ),
         ),
         field('design-ecc', 'design.ecc', this.eccSelect, this.eccNote),

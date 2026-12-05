@@ -5,12 +5,12 @@ import { encodeForDesign } from './render/encode-design.ts';
 import { buildSvgModel } from './render/svg-model.ts';
 import { ContentForm } from './ui/content-form.ts';
 import { DesignForm } from './ui/design-form.ts';
-import { ExportPanel } from './ui/export-panel.ts';
 import { replaceChildren } from './ui/dom.ts';
+import { ExportPanel } from './ui/export-panel.ts';
 import { LogoForm } from './ui/logo-form.ts';
 import { Preview } from './ui/preview.ts';
 import { buildShell } from './ui/shell.ts';
-import { Store, type AppState } from './ui/state.ts';
+import { type AppState, Store } from './ui/state.ts';
 
 /** true, solange alle Felder des aktuellen Typs noch ihre Standardwerte haben. */
 function isPristine(state: Readonly<AppState>): boolean {

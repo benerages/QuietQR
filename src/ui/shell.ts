@@ -1,4 +1,4 @@
-import { t, type MessageKey } from '../i18n/index.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
 import { el } from './dom.ts';
 
 export interface ShellParts {

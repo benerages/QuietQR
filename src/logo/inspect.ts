@@ -32,13 +32,7 @@ export const mimeOf: Readonly<Record<ImageFormat, string>> = {
   webp: 'image/webp',
 };
 
-export type InspectError =
-  | 'empty'
-  | 'too-large'
-  | 'svg'
-  | 'unsupported'
-  | 'invalid'
-  | 'dimensions';
+export type InspectError = 'empty' | 'too-large' | 'svg' | 'unsupported' | 'invalid' | 'dimensions';
 
 export type InspectResult =
   | { readonly ok: true; readonly format: ImageFormat; readonly width: number; readonly height: number }
@@ -114,7 +108,10 @@ function webpDimensions(b: Uint8Array): Dimensions {
     case 'VP8 ':
       // Frame-Tag (3 Byte), Startcode 9D 01 2A, dann je 14 Bit Breite/Höhe (LE).
       if (b.length < 30 || !startsWith(b, [0x9d, 0x01, 0x2a], 23)) return null;
-      return { width: ((b[26] ?? 0) | ((b[27] ?? 0) << 8)) & 0x3fff, height: ((b[28] ?? 0) | ((b[29] ?? 0) << 8)) & 0x3fff };
+      return {
+        width: ((b[26] ?? 0) | ((b[27] ?? 0) << 8)) & 0x3fff,
+        height: ((b[28] ?? 0) | ((b[29] ?? 0) << 8)) & 0x3fff,
+      };
     case 'VP8L': {
       // Signatur 0x2F, dann 14 Bit (Breite − 1) und 14 Bit (Höhe − 1), LE.
       if (b.length < 25 || b[20] !== 0x2f) return null;
@@ -159,7 +156,8 @@ export function inspectImage(bytes: Uint8Array): InspectResult {
   const format = detectFormat(bytes);
   if (format === null) return { ok: false, error: looksLikeMarkup(bytes) ? 'svg' : 'unsupported' };
 
-  const dims = format === 'png' ? pngDimensions(bytes) : format === 'jpeg' ? jpegDimensions(bytes) : webpDimensions(bytes);
+  const dims =
+    format === 'png' ? pngDimensions(bytes) : format === 'jpeg' ? jpegDimensions(bytes) : webpDimensions(bytes);
   if (dims === null || dims.width < 1 || dims.height < 1) return { ok: false, error: 'invalid' };
   if (dims.width > LOGO_MAX_DIMENSION || dims.height > LOGO_MAX_DIMENSION) return { ok: false, error: 'dimensions' };
 
