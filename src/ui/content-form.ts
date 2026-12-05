@@ -1,4 +1,4 @@
-import { contentTypeIds, contentTypes, type ContentResult, type ContentTypeId } from '../content/index.ts';
+import { type ContentResult, type ContentTypeId, contentTypeIds, contentTypes } from '../content/index.ts';
 import { t } from '../i18n/index.ts';
 import { el, replaceChildren } from './dom.ts';
 import { createField, type FieldControl } from './fields.ts';

@@ -1,5 +1,6 @@
-import { contentTypes, contentTypeIds, type ContentTypeId, type FieldValue } from '../content/index.ts';
-import { defaultDesign, type Design } from '../render/design.ts';
+import { type ContentTypeId, contentTypeIds, contentTypes, type FieldValue } from '../content/index.ts';
+import { type Design, defaultDesign } from '../render/design.ts';
+import type { LogoImage } from '../render/svg-model.ts';
 
 /**
  * Anwendungszustand – nur im Arbeitsspeicher. Es wird nichts in
@@ -11,6 +12,8 @@ export interface AppState {
   /** Felder, mit denen schon interagiert wurde (erst dann Fehler anzeigen). */
   touched: Record<ContentTypeId, Set<string>>;
   design: Design;
+  /** Normalisiertes Logo (neu gerendertes PNG) oder null. */
+  logo: LogoImage | null;
 }
 
 function initialValues(): Record<ContentTypeId, Record<string, FieldValue>> {
@@ -33,6 +36,7 @@ export class Store {
     values: initialValues(),
     touched: initialTouched(),
     design: defaultDesign,
+    logo: null,
   };
 
   private readonly listeners = new Set<Listener>();
@@ -65,6 +69,11 @@ export class Store {
 
   setDesign(patch: Partial<Design>): void {
     this.state.design = { ...this.state.design, ...patch };
+    this.emit();
+  }
+
+  setLogo(logo: LogoImage | null): void {
+    this.state.logo = logo;
     this.emit();
   }
 

@@ -1,0 +1,306 @@
+# CI für QuietQR.
+#
+# - check:   Lint, Typecheck, Unit-Tests, Build (inkl. verify-dist), npm audit
+# - e2e:     Playwright gegen den Produktions-Build unter echter CSP
+# - image:   Image bauen (amd64) und mit Grype scannen – auch für Pull Requests
+# - publish: nur bei Push auf main und bei Tags v*: Multi-Arch-Image nach GHCR,
+#            erneuter Grype-Scan je Plattform, SBOM (Syft), cosign-Signatur
+#            und SBOM-Attestierung (keyless über Sigstore/OIDC)
+#
+# Härtung: Actions per Commit-SHA gepinnt (Renovate aktualisiert sie),
+# Standardrechte leer, jedes Job nur die nötigen permissions, keine
+# Ausdrücke aus Event-Daten in run-Skripten, kein Build-Cache zwischen Jobs.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+  schedule:
+    # Wöchentlich neu scannen: neue CVEs im Base-Image oder in Abhängigkeiten.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "26"
+  IMAGE: ghcr.io/benerages/quietqr
+  # renovate: datasource=github-releases depName=anchore/grype
+  GRYPE_VERSION: v0.122.1
+  # renovate: datasource=github-releases depName=anchore/syft
+  SYFT_VERSION: v1.57.2
+  # renovate: datasource=github-releases depName=sigstore/cosign
+  COSIGN_VERSION: v3.1.6
+
+jobs:
+  check:
+    name: Lint, Typecheck, Tests, Build, Audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # Quelltext auschecken
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # Kein Cache: verhindert Cache-Poisoning über andere Workflows/Branches.
+          package-manager-cache: false
+
+      - name: Abhängigkeiten (exakt nach Lockfile, ohne Install-Skripte)
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit-Tests
+        run: npm test
+
+      - name: Build und verify-dist
+        run: npm run build
+
+      - name: npm audit (Schwachstellen)
+        run: npm audit --audit-level=high
+
+      - name: npm audit signatures (Registry-Signaturen und Provenance)
+        run: npm audit signatures
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # Quelltext auschecken
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - run: npm ci --ignore-scripts
+
+      - name: Chromium für Playwright installieren
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E-Tests (inkl. Rücklesetest)
+        run: npm run test:e2e -- --trace off
+
+  image:
+    name: Image bauen und scannen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # Quelltext auschecken
+      security-events: write # SARIF-Ergebnis im Security-Tab ablegen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Image bauen (amd64, lokal)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: quietqr:ci
+          provenance: false
+          sbom: false
+
+      - name: Rauchtest (gehärtet wie in compose.yaml)
+        run: |
+          docker run -d --name smoke \
+            --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid,nodev \
+            --user 101:101 --cap-drop ALL --security-opt no-new-privileges:true \
+            --memory 64m --pids-limit 64 --health-interval 2s \
+            -p 127.0.0.1:18080:8080 quietqr:ci
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = healthy ] && break
+            sleep 1
+          done
+          base=http://127.0.0.1:18080
+          fail() { echo "::error::$1"; docker logs smoke; exit 1; }
+          [ "$(docker inspect -f '{{.State.Health.Status}}' smoke)" = healthy ] || fail "Container nicht healthy"
+          curl -fsS "$base/healthz" | grep -qx ok || fail "/healthz"
+          headers=$(curl -fsSI "$base/")
+          grep -qi "^content-security-policy: default-src 'none'" <<<"$headers" || fail "CSP fehlt"
+          grep -qi '^cross-origin-embedder-policy: require-corp' <<<"$headers" || fail "COEP fehlt"
+          grep -qi '^strict-transport-security' <<<"$headers" && fail "HSTS darf der Container nicht setzen"
+          grep -qi '^server: nginx/' <<<"$headers" && fail "Versionsangabe im Server-Header"
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/")" = 405 ] || fail "POST nicht 405"
+          js=$(curl -fsS "$base/" | grep -o 'assets/[^"]*\.js' | head -1)
+          wasm=$(curl -fsS "$base/$js" | grep -o '/assets/zxing_reader-[^"]*\.wasm' | head -1)
+          [ -n "$wasm" ] || fail ".wasm-Verweis nicht gefunden"
+          curl -fsSI "$base$wasm" | grep -qi '^content-type: application/wasm' || fail ".wasm ohne application/wasm"
+          if docker logs smoke 2>&1 | grep -E '\[(emerg|alert|crit)\]'; then fail "nginx meldet Fehler"; fi
+          docker rm -f smoke > /dev/null
+
+      - name: Grype-Scan
+        id: grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: quietqr:ci
+          grype-version: ${{ env.GRYPE_VERSION }}
+          # Schlägt fehl ab «high», sofern es eine Korrektur gibt (sonst wäre
+          # der Build blockiert, ohne dass man etwas tun kann).
+          fail-build: true
+          severity-cutoff: high
+          only-fixed: true
+          output-format: sarif
+
+      - name: Befunde anzeigen
+        if: ${{ !cancelled() && steps.grype.outputs.sarif != '' }}
+        env:
+          SARIF: ${{ steps.grype.outputs.sarif }}
+        run: |
+          {
+            echo "### Grype-Befunde (ab high, mit Korrektur)"
+            echo '```'
+            jq -r '.runs[].results[] | "\(.ruleId)\t\(.message.text)"' "$SARIF" | sort -u | head -100
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Scan-Ergebnis hochladen
+        if: ${{ !cancelled() && steps.grype.outputs.sarif != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ steps.grype.outputs.sarif }}
+          category: grype
+
+  publish:
+    name: Veröffentlichen, signieren, SBOM
+    needs: [check, e2e, image]
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read # Quelltext auschecken
+      packages: write # Image nach GHCR pushen (inkl. Signatur und Attestierungen)
+      id-token: write # OIDC-Token für die keyless-Signatur mit cosign (Sigstore)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags und Labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # main → «edge»; Tag v1.2.3 → «1.2.3», «1.2» und «latest»; immer auch sha-<commit>.
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=long
+
+      - name: Multi-Arch-Image bauen und pushen
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # Build-Provenance (SLSA) als Attestierung im Image-Index.
+          provenance: mode=max
+          sbom: false
+
+      - name: Grype installieren
+        id: grype
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          grype-version: ${{ env.GRYPE_VERSION }}
+
+      - name: Syft installieren
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: ${{ env.SYFT_VERSION }}
+
+      - name: cosign installieren
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+
+      # Erst scannen, dann signieren: Eine Signatur bedeutet «Scan bestanden».
+      - name: Veröffentlichtes Image je Plattform scannen
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            echo "::group::Grype ${platform}"
+            "$GRYPE" "registry:${IMAGE}@${DIGEST}" --platform "$platform" --fail-on high --only-fixed
+            echo "::endgroup::"
+          done
+
+      - name: SBOM je Plattform (SPDX, Syft)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          for arch in amd64 arm64; do
+            "$SYFT" scan "registry:${IMAGE}@${DIGEST}" --platform "linux/${arch}" -o "spdx-json=sbom-${arch}.spdx.json"
+          done
+
+      - name: Signieren und SBOM attestieren (cosign keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          for arch in amd64 arm64; do
+            cosign attest --yes --type spdxjson --predicate "sbom-${arch}.spdx.json" "${IMAGE}@${DIGEST}"
+          done
+
+      - name: Signatur prüfen (wie auf dem Docker-Host)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign verify "${IMAGE}@${DIGEST}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp '^https://github\.com/benerages/QuietQR/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+            > /dev/null
+          echo "Signiert: ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: SBOM als Artefakt ablegen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom-*.spdx.json
+          retention-days: 90
+          if-no-files-found: error

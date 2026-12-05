@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentTypes, type ContentResult, type FieldValues } from '../src/content/index.ts';
+import { type ContentResult, contentTypes, type FieldValues } from '../src/content/index.ts';
 import { escapeVcard } from '../src/content/vcard.ts';
 import { escapeWifi } from '../src/content/wifi.ts';
 
@@ -27,12 +27,16 @@ describe('URL', () => {
     expect(payload('url', { url: 'nas.lan:8443/app' })).toBe('https://nas.lan:8443/app');
   });
 
-  it.each(['javascript:alert(1)', 'data:text/html,<b>x</b>', 'file:///etc/passwd', 'vbscript:x', 'ftp://a.ch', 'JaVaScRiPt:alert(1)'])(
-    'lehnt %s ab',
-    (url) => {
-      expect(errorKeys('url', { url })).toEqual(['error.url.scheme']);
-    },
-  );
+  it.each([
+    'javascript:alert(1)',
+    'data:text/html,<b>x</b>',
+    'file:///etc/passwd',
+    'vbscript:x',
+    'ftp://a.ch',
+    'JaVaScRiPt:alert(1)',
+  ])('lehnt %s ab', (url) => {
+    expect(errorKeys('url', { url })).toEqual(['error.url.scheme']);
+  });
 
   it('lehnt Zugangsdaten in der URL ab', () => {
     expect(errorKeys('url', { url: 'https://bank.ch@evil.example/' })).toEqual(['error.url.credentials']);
@@ -93,7 +97,9 @@ describe('WLAN', () => {
 
   it('WPA3 verwendet T:SAE, Mischbetrieb T:WPA', () => {
     expect(payload('wifi', { ssid: 'X', security: 'wpa3', password: 'äöü12345' })).toBe('WIFI:T:SAE;S:X;P:äöü12345;;');
-    expect(payload('wifi', { ssid: 'X', security: 'wpa2wpa3', password: '12345678' })).toBe('WIFI:T:WPA;S:X;P:12345678;;');
+    expect(payload('wifi', { ssid: 'X', security: 'wpa2wpa3', password: '12345678' })).toBe(
+      'WIFI:T:WPA;S:X;P:12345678;;',
+    );
   });
 
   it('offenes Netz ohne Passwort, mit Warnung', () => {

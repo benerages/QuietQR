@@ -1,5 +1,5 @@
-import type { FieldError, FieldValue, FieldValues, Message } from './types.ts';
 import type { MessageKey } from '../i18n/index.ts';
+import type { FieldError, FieldValue, FieldValues, Message } from './types.ts';
 
 /**
  * Schemas, die überhaupt in einem QR-Code vorkommen dürfen (Positivliste).
@@ -19,7 +19,9 @@ export function isAllowedScheme(scheme: string): boolean {
 }
 
 /** Steuerzeichen (C0, DEL, C1) sowie Unicode-Zeilen-/Absatztrenner und Bidi-Steuerzeichen. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sollen hier gezielt erkannt werden.
 const controlChars = /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: siehe oben.
 const controlCharsExceptNewlineTab = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]/;
 
 export function hasControlChars(text: string, allowNewlines = false): boolean {

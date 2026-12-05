@@ -1,4 +1,5 @@
 import type { EccLevel } from '../qr/encode.ts';
+import { LOGO_AREA_DEFAULT, type LogoPlate } from './logo-layout.ts';
 
 export const moduleShapes = ['square', 'rounded', 'dots'] as const;
 export type ModuleShape = (typeof moduleShapes)[number];
@@ -16,6 +17,9 @@ export interface Design {
   readonly finderShape: FinderShape;
   readonly quietZone: number;
   readonly ecc: EccLevel;
+  /** Gewünschte Logo-Fläche in Prozent (wirksam nur mit Logo). */
+  readonly logoArea: number;
+  readonly logoPlate: LogoPlate;
 }
 
 export const defaultDesign: Design = {
@@ -25,6 +29,8 @@ export const defaultDesign: Design = {
   finderShape: 'square',
   quietZone: 4,
   ecc: 'M',
+  logoArea: LOGO_AREA_DEFAULT,
+  logoPlate: 'none',
 };
 
 /** Begrenzt die Ruhezone auf den erlaubten Bereich (mindestens 4 Module). */

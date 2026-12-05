@@ -13,10 +13,9 @@ export const de = {
 
   'section.content.heading': 'Inhalt',
   'section.design.heading': 'Gestaltung',
+  'section.logo.heading': 'Logo',
   'section.preview.heading': 'Vorschau',
   'section.export.heading': 'Export',
-
-  'status.underConstruction': 'Dieser Bereich wird in einer der nächsten Ausbaustufen ergänzt.',
 
   // Inhaltstypen
   'content.type': 'Inhaltstyp',
@@ -99,8 +98,7 @@ export const de = {
     'Die Adresse enthält internationale Zeichen und lautet technisch «{host}». Prüfe, ob das die erwartete Domain ist.',
   'warning.wifi.ssidSpaces': 'Die SSID beginnt oder endet mit einem Leerzeichen. Stimmt das?',
   'warning.wifi.open': 'Offenes WLAN: Der Datenverkehr ist nicht verschlüsselt.',
-  'warning.wifi.wpa3':
-    'Nicht alle Geräte erkennen reine WPA3-Codes. Bei Problemen «WPA2/WPA3 (Mischbetrieb)» wählen.',
+  'warning.wifi.wpa3': 'Nicht alle Geräte erkennen reine WPA3-Codes. Bei Problemen «WPA2/WPA3 (Mischbetrieb)» wählen.',
   'warning.phone.international': 'Ohne Ländervorwahl (z. B. +41) funktioniert die Nummer nur im Inland.',
 
   // Gestaltung
@@ -125,12 +123,74 @@ export const de = {
   'contrast.tooLow': 'Kontrast {ratio}:1 – zu gering. Der Code wird voraussichtlich nicht zuverlässig erkannt.',
   'contrast.inverted': 'Helle Module auf dunklem Grund (invertiert) werden von vielen Scannern nicht erkannt.',
 
+  // Logo
+  'logo.file': 'Bilddatei',
+  'logo.help':
+    'PNG, JPEG oder WebP, höchstens {maxMb} MB und {maxPx} × {maxPx} Pixel. SVG wird aus Sicherheitsgründen nicht unterstützt. Das Bild wird nur in deinem Browser verarbeitet und ohne Metadaten neu gespeichert.',
+  'logo.loading': 'Bild wird geprüft …',
+  'logo.loaded': 'Logo geladen ({width} × {height} Pixel, Metadaten entfernt).',
+  'logo.remove': 'Logo entfernen',
+  'logo.removed': 'Logo entfernt.',
+  'logo.size': 'Grösse (Anteil an der Codefläche)',
+  'logo.sizeValue': '{percent} %',
+  'logo.sizeHelp':
+    'Obergrenze. Das Logo wird automatisch verkleinert, falls sonst zu wenig Reserve für die Fehlerkorrektur bliebe.',
+  'logo.plate': 'Hintergrund des Logos',
+  'option.plate.none': 'Keiner (nur Module aussparen)',
+  'option.plate.background': 'Weisse Fläche',
+  'option.plate.border': 'Weisse Fläche mit Rand',
+  'logo.eccNote': 'Mit Logo wird automatisch Fehlerkorrektur H verwendet.',
+  'error.logo.empty': 'Die Datei ist leer.',
+  'error.logo.tooLarge': 'Die Datei ist grösser als {maxMb} MB.',
+  'error.logo.svg': 'SVG-Dateien werden aus Sicherheitsgründen nicht unterstützt. Bitte als PNG exportieren.',
+  'error.logo.unsupported': 'Nicht unterstütztes Format. Erlaubt sind PNG, JPEG und WebP.',
+  'error.logo.invalid': 'Die Datei ist beschädigt oder kein gültiges Bild.',
+  'error.logo.dimensions': 'Das Bild ist zu gross (höchstens {maxPx} × {maxPx} Pixel).',
+  'error.logo.decode': 'Das Bild konnte nicht gelesen werden.',
+
   // Vorschau
   'preview.empty': 'Fülle die Angaben unter «Inhalt» aus, um den QR-Code zu erzeugen.',
   'preview.invalid': 'Bitte die markierten Eingaben unter «Inhalt» prüfen.',
   'preview.info': 'Version {version} · {size} × {size} Module · Fehlerkorrektur {ecc}',
   'preview.eccBoosted': 'Die Fehlerkorrektur wurde automatisch auf {ecc} erhöht, ohne dass der Code grösser wird.',
+  'preview.logo.reduced':
+    'Das Logo wurde auf {percent} % der Codefläche verkleinert, damit genügend Reserve für die Fehlerkorrektur bleibt.',
+  'preview.logo.noSpace':
+    'Für ein Logo ist in diesem Code kein Platz, ohne die Lesbarkeit zu gefährden. Es wird nicht angezeigt.',
+  'preview.logo.enlarged': 'Damit das Logo Platz hat, wurde der Code auf Version {version} vergrössert.',
   'preview.payload': 'Kodierter Inhalt',
+
+  // Export
+  'export.pngSize': 'PNG-Grösse',
+  'export.pngOption': 'ca. {px} × {px} Pixel',
+  'export.pngActual': 'Ergibt {px} × {px} Pixel ({ppm} Pixel pro Modul, für scharfe Kanten ganzzahlig).',
+  'export.png': 'PNG herunterladen',
+  'export.svg': 'SVG herunterladen',
+  'export.pdf': 'PDF herunterladen',
+  'export.printSize': 'Druckgrösse (SVG und PDF)',
+  'export.printOption': '{mm} × {mm} mm',
+  'export.printModule': 'Kantenlänge inkl. Ruhezone; ein Modul misst {module} mm.',
+  'export.printSmall': 'Module unter {min} mm sind mit Smartphones schwer lesbar – grössere Druckgrösse wählen.',
+  'export.vectorHelp': 'SVG und PDF sind Vektorgrafiken; die Druckgrösse legt die Masse in der Datei fest.',
+  'export.blocked': 'Nicht exportiert: Der Rücklesetest ist nicht bestanden.',
+  'export.unavailable': 'Der Export ist möglich, sobald ein gültiger QR-Code angezeigt wird.',
+  'export.busy': 'Export wird vorbereitet …',
+  'export.done': 'Datei «{file}» wurde erstellt.',
+  'export.failed': 'Der Export ist fehlgeschlagen.',
+  'verify.running': 'Rücklesetest läuft …',
+  'verify.ok': 'Rücklesetest bestanden: Der Code wurde gelesen und stimmt exakt mit dem Inhalt überein.',
+  'verify.notFound':
+    'Achtung: Der Code konnte beim Rücklesetest nicht gelesen werden. So exportiert, funktioniert er voraussichtlich nicht.',
+  'verify.mismatch': 'Achtung: Der zurückgelesene Inhalt weicht vom eingegebenen ab. Bitte nicht so verwenden.',
+  'verify.unavailable':
+    'Achtung: Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Der Export ist ungeprüft – den Code vor Gebrauch unbedingt mit einem Smartphone testen.',
+  'verify.blocked': 'Der Export ist gesperrt, bis der Rücklesetest besteht.',
+  'verify.suggestions': 'Vorschläge:',
+  'suggest.logo': 'Logo verkleinern oder entfernen.',
+  'suggest.contrast': 'Kontrast erhöhen: dunkle Module auf hellem Hintergrund.',
+  'suggest.ecc': 'Höhere Fehlerkorrektur wählen.',
+  'suggest.shape': 'Modulform «Eckig» und eckige Positionsmarker wählen.',
+  'suggest.content': 'Inhalt kürzen, damit der Code weniger Module braucht.',
   'preview.svgTitle': 'QR-Code',
 } as const;
 

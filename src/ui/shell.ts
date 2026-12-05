@@ -1,13 +1,15 @@
-import { t, type MessageKey } from '../i18n/index.ts';
+import { type MessageKey, t } from '../i18n/index.ts';
 import { el } from './dom.ts';
 
 export interface ShellParts {
   readonly content: HTMLElement;
   readonly design: HTMLElement;
+  readonly logo: HTMLElement;
   readonly preview: HTMLElement;
+  readonly export: HTMLElement;
 }
 
-/** Grundlayout. Der Export-Bereich folgt in Phase 4. */
+/** Grundlayout. */
 export function buildShell(parts: ShellParts): HTMLElement {
   const skipLink = el('a', {
     className: 'skip-link',
@@ -24,10 +26,11 @@ export function buildShell(parts: ShellParts): HTMLElement {
     el('div', { className: 'column column-input' }, [
       section('content', 'section.content.heading', parts.content),
       section('design', 'section.design.heading', parts.design),
+      section('logo', 'section.logo.heading', parts.logo),
     ]),
     el('div', { className: 'column column-output' }, [
       section('preview', 'section.preview.heading', parts.preview),
-      section('export', 'section.export.heading', el('p', { className: 'muted', text: t('status.underConstruction') })),
+      section('export', 'section.export.heading', parts.export),
     ]),
   ]);
 

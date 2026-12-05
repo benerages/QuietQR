@@ -26,8 +26,7 @@
   --space-4: 1.5rem;
   --space-5: 2.5rem;
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial,
-    sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -172,9 +171,11 @@ a {
   *,
   *::before,
   *::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: Nutzerwunsch «weniger Bewegung» muss alles übersteuern. */
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: siehe oben */
   }
 }
 
@@ -184,7 +185,9 @@ a {
 
 .fields,
 .content-form,
-.design-form {
+.design-form,
+.logo-form,
+.export-panel {
   display: grid;
   gap: var(--space-3);
 }
@@ -219,9 +222,9 @@ label {
   color: var(--muted);
 }
 
-input[type='text'],
-input[type='password'],
-input[type='number'],
+input[type="text"],
+input[type="password"],
+input[type="number"],
 select,
 textarea {
   width: 100%;
@@ -239,7 +242,7 @@ textarea {
   min-height: 6rem;
 }
 
-input[type='color'] {
+input[type="color"] {
   width: 100%;
   height: 2.5rem;
   padding: 2px;
@@ -248,8 +251,8 @@ input[type='color'] {
   border-radius: calc(var(--radius) / 1.5);
 }
 
-input[aria-invalid='true'],
-textarea[aria-invalid='true'] {
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
   border-color: var(--danger);
   box-shadow: 0 0 0 1px var(--danger);
 }
@@ -270,11 +273,6 @@ textarea[aria-invalid='true'] {
   margin: 0;
 }
 
-.field-checkbox .field-help,
-.field-checkbox .field-error {
-  grid-column: 1 / -1;
-}
-
 .input-row {
   display: flex;
   gap: var(--space-2);
@@ -283,6 +281,39 @@ textarea[aria-invalid='true'] {
 .input-row input {
   flex: 1;
   min-width: 0;
+}
+
+input[type="file"] {
+  font: inherit;
+  min-height: 2.5rem;
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.range-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.range-row output {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-grid[hidden],
+button[hidden] {
+  display: none;
+}
+
+select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 button {
@@ -300,6 +331,50 @@ button:hover {
   background: var(--bg);
 }
 
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+  background: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.verify-alert {
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.verify-alert[hidden] {
+  display: none;
+}
+
+.verify-alert p,
+.verify-alert ul {
+  margin: 0 0 var(--space-1);
+}
+
+.verify-alert .verify-title {
+  color: var(--danger);
+  font-weight: 700;
+}
+
 .field-help {
   margin: 0;
   font-size: 0.875rem;
@@ -311,6 +386,11 @@ button:hover {
   font-size: 0.875rem;
   color: var(--danger);
   font-weight: 600;
+}
+
+.field-checkbox .field-help,
+.field-checkbox .field-error {
+  grid-column: 1 / -1;
 }
 
 .note {

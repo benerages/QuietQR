@@ -1,38 +1,45 @@
-# Gehärtete Compose-Datei (Docker Compose v2).
+# Hardened Compose file for QuietQR (Docker Compose v2).
 #
-# Der Container veröffentlicht KEINEN Port. NPMplus erreicht ihn über das
-# interne Docker-Netz «quietqr-proxy» unter http://quietqr:8080.
-# Das Netz einmalig anlegen (siehe README):
+# The container publishes NO port. Your reverse proxy reaches it over the
+# internal Docker network «quietqr-proxy» at http://quietqr:8080.
+# Create the network once and attach your reverse proxy container to it:
 #   docker network create --internal quietqr-proxy
-#   docker network connect quietqr-proxy <npmplus-container>
-# «--internal» bedeutet: Über dieses Netz gibt es keinen Weg ins Internet.
-# Da der Generator nur statische Dateien ausliefert, braucht er keinen Egress.
+#   docker network connect quietqr-proxy <reverse-proxy-container>
+# «--internal» means there is no route to the internet over this network.
+# QuietQR only serves static files, so it needs no egress at all.
 
 name: quietqr
 
 services:
   quietqr:
+    # Option A (recommended): prebuilt, signed image from GHCR, pinned by digest.
+    # Verify the signature first (see README), then replace <digest> and
+    # remove the «build:» block and the «image: quietqr:local» line below.
+    # image: ghcr.io/benerages/quietqr@sha256:<digest>
+
+    # Option B: build locally from source.
     build:
       context: .
       dockerfile: Dockerfile
     image: quietqr:local
+
     container_name: quietqr
     restart: unless-stopped
 
-    # Nicht-Root (nginx-unprivileged), keine Rechteausweitung, keine Capabilities.
+    # Non-root (UID 101), no privilege escalation, no capabilities.
     user: "101:101"
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
 
-    # Root-Dateisystem schreibgeschützt; nur /tmp für PID-Datei und Puffer.
+    # Read-only root filesystem; only /tmp is writable (PID file and buffers).
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
 
-    # Ressourcenlimits – grosszügig für statische Auslieferung, eng genug
-    # gegen Missbrauch.
+    # Resource limits: generous for static file serving, tight enough to
+    # contain abuse.
     cpus: 0.5
     mem_limit: 64m
     memswap_limit: 64m
@@ -45,8 +52,9 @@ services:
     networks:
       - quietqr-proxy
 
-    # Bewusst keine «ports:». Falls NPMplus mit «network_mode: host» läuft,
-    # stattdessen NUR an localhost binden (nie 0.0.0.0):
+    # Deliberately no «ports:». If your reverse proxy runs on the host itself
+    # (not in a container) or uses «network_mode: host», remove «networks:»
+    # above and bind to localhost ONLY (never 0.0.0.0):
     # ports:
     #   - "127.0.0.1:18080:8080"
 

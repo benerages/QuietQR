@@ -53,7 +53,7 @@ lesen, *bevor* dekodiert wird); SVG-Uploads ablehnen; jedes Bild über `createIm
 dekodieren und als neues PNG rendern (Metadaten fallen weg); im SVG-Export nur diese neu
 gerenderte PNG-Data-URL einbetten, nie Fremd-SVG oder externe Referenzen.
 
-**Webserver:** nginx-unprivileged. Strikte CSP ohne `unsafe-inline`/`unsafe-eval`
+**Webserver:** nginx, unprivilegiert (UID 101). Strikte CSP ohne `unsafe-inline`/`unsafe-eval`
 (mit WASM nur `wasm-unsafe-eval`), dazu Trusted Types. COOP, CORP, COEP, nosniff,
 `Referrer-Policy: no-referrer`, restriktive Permissions-Policy. **HSTS setzt nur NPMplus.**
 Keine externen Ressourcen (keine CDNs, Fonts, Telemetrie). SRI. Keine Versionsangaben.
@@ -78,10 +78,21 @@ Lizenz: **MIT**.
   Test geprüft), acht Inhaltstypen (`src/content/`), SVG-Rendering mit Formen (`src/render/`),
   Oberfläche (`src/ui/`). 87 Tests. Manuell geprüft: 153 Codes mit zbar exakt zurückgelesen;
   Browser-Test unter echter CSP ohne Fehler, Trusted Types blockiert `innerHTML`.
-- **Phase 3 – Logo-Einbettung: als Nächstes.**
-- Phase 4 – Export (PNG/SVG/PDF) und Rücklese-Prüfung mit zxing-wasm, Playwright-E2E
-- Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
-- Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
+- **Phase 3 – Logo-Einbettung: erledigt.** Header-Prüfung per Magic Bytes (`src/logo/inspect.ts`),
+  Dekodieren/Neu-Rendern als PNG (`src/logo/load.ts`), Codewort-Zuordnung (`src/qr/codewords.ts`, bitgenau gegen
+  qrcodegen getestet), Platzierung nach Fehlerkorrektur-Budget (`src/render/logo-layout.ts`, `encode-design.ts`),
+  Oberfläche `src/ui/logo-form.ts`. 196 Tests. Browser-Test unter echter CSP: PNG/JPEG/WebP ok, SVG/Bomben/defekte
+  Dateien abgelehnt, alle Varianten mit zbar zurückgelesen.
+- **Phase 4 – Export und Rücklese-Prüfung: erledigt.** Export PNG/SVG/PDF (`src/export/`, eigener
+  PDF-Generator mit Bögen→Bézier), Rücklesetest mit zxing-wasm 3.1.8 (`src/verify/`, Vergleich der Rohbytes),
+  Export-Panel `src/ui/export-panel.ts`. 251 Unit-Tests, 9 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
+  `vite preview` mit den nginx-Headern. 72 PDF-Varianten mit Poppler gerendert und mit zxing exakt zurückgelesen.
+- **Phase 5 – CI/Härtung: erledigt.** `.github/workflows/ci.yml` (Jobs check, e2e, image, publish),
+  `renovate.json`, Biome-Lint (`biome.json`, `npm run lint`), Base-Image-Digests gepinnt, CI-Regeltests in
+  `tests/security-baseline.test.ts`. 257 Unit-Tests. Workflow mit zizmor (pedantic) ohne Befund; Image-Build erst in
+  der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
+- **Phase 6 – Dokumentation: erledigt.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
+  Restrisiken, Meldeweg über GitHub Private Vulnerability Reporting); Deployment-Checkliste in der README.
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
@@ -90,9 +101,46 @@ Lizenz: **MIT**.
 - Nayuki-Datei unverändert bis auf `// @ts-nocheck`-Kopfzeile und `export { qrcodegen };` am Ende.
 - vCard 3.0; SMS als `sms:<nr>?body=` (RFC 5724); WLAN: WPA2 und Mischbetrieb → `T:WPA`, nur WPA3 → `T:SAE`;
   `H:true` nur bei verstecktem Netz; keine ECI-Segmente.
-- zxing-wasm lädt die `.wasm` standardmässig von jsDelivr → zwingend selbst ausliefern (locateFile/Override).
-- Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
-  Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.
+- Logo: Module unter dem Logo werden **ausgespart** (nicht überdeckt); Aussparung zentriert, ungerade Modulzahl,
+  nur im Bereich [9, size−9) (nie Positionsmarker/Format/Timing). Grösse begrenzt durch **Budget**: je Block höchstens
+  50 % der korrigierbaren Codewörter (`LOGO_DAMAGE_BUDGET`, Worst Case). Die Faustregel «20–25 % Fläche» sprengt bei
+  manchen Versionen (13, 15, 18) die Kapazität → effektiv meist 4–13 %. Code wächst bei Bedarf (Mindestversion; bis
+  +2 Versionen, wenn das Logo dadurch ≥ 25 % grösser wird). Mit Logo immer ECC H.
+- Logo-Normalisierung auf max. 1024 px (längste Seite), Ausgabe immer neues PNG als data:-URL; CSP `img-src 'self' data:`.
+- Logo-Hintergrund: «keiner» / «weisse Fläche» / «weisse Fläche mit Rand» (gerundet, mehr Abstand) – fest weiss.
+- zxing-wasm: `.wasm` wird selbst per `fetch` mit SRI (`__ZXING_WASM_SRI__` aus vite.config) geladen und als
+  `wasmBinary` übergeben; das Vite-Plugin `zxingWithoutCdn` entfernt die jsDelivr-Adresse aus dem Bundle (Build bricht
+  ab, wenn sich der Code ändert → bei Updates prüfen). verify-dist prüft: keine CDN-Adressen, .wasm per SRI verankert.
+- CSP Phase 4: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'` (nur die .wasm).
+- Rücklesetest: tryInvert aus (invertierte Codes gelten als unlesbar), Vergleich der Rohbytes mit UTF-8 des Inhalts.
+  Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft genau die exportierte Grafik. Bei Fehlschlag
+  deutliche Warnung + Vorschläge, und der Export ist **gesperrt**, bis der Test besteht. Lädt das Prüfmodul nicht
+  (z. B. fremde CSP), nur Warnung, Export bleibt möglich (beides Entscheid Nutzer).
+- PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: Druckgrösse wählbar aus
+  fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
+  PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).
+- E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
+- Base-Images: `node:26-trixie-slim` (nur Build, `--platform=$BUILDPLATFORM` → läuft nativ) und `alpine:3.24`
+  (Laufzeit), per Multi-Arch-Index-Digest gepinnt; Renovate aktualisiert.
+- Laufzeit **Alpine + nginx aus Alpine main** statt `nginxinc/nginx-unprivileged` (Entscheid Nutzer): Das
+  Upstream-Image wurde nicht zeitnah neu gebaut, Grype meldete 5 kritische nginx-CVEs (nginx.org-Paket 1.30.6).
+  Unprivileged-Betrieb selbst umgesetzt (UID 101, Port 8080, Pfade auf /tmp, `nginx -e stderr`); Build prüft, dass
+  `mime.types` `application/wasm` enthält. `apk upgrade` beim Build.
+- Lint: **Biome** (eine Abhängigkeit, kein Plugin-Ökosystem) statt ESLint, weil typescript-eslint TypeScript 7 nicht
+  unterstützt. Lint + Format für TS/JS/CSS/JSON/YAML, Markdown ausgenommen; `useLiteralKeys` aus (Konflikt mit
+  `noPropertyAccessFromIndexSignature`). Bewusste Ausnahmen per `biome-ignore` mit Begründung.
+- Scanner: **Grype** statt Trivy (Trivy-Actions wurden im März 2026 kompromittiert; Grype und Syft vom selben Anbieter).
+  Abbruch ab «high», nur wenn eine Korrektur existiert (`only-fixed`).
+- Image: CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer), nur bei Push auf `main` (Tag
+  `edge`) und Tags `v*.*.*` (`x.y.z`, `x.y`, `latest`); immer auch `sha-<commit>`. Reihenfolge: pushen → Grype je
+  Plattform → Syft-SBOM je Plattform → `cosign sign` + `cosign attest` (keyless, Sigstore) → `cosign verify`.
+  Signatur heisst also «Scans bestanden». Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
+- CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
+  keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
+  Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
+
+- Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein
+  bestimmter Reverse Proxy (Entscheid Nutzer). Code-Kommentare und Oberfläche bleiben deutsch.
 
 ## Fallstricke
 - **Keine unsichtbaren Unicode-Zeichen im Quelltext** (Bidi, Zero-Width, C1): immer als `\uXXXX`
@@ -105,4 +153,7 @@ Lizenz: **MIT**.
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
 - GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
-- Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android.
+- Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden);
+  Branch-Schutz für `main` mit Pflicht-Checks.
+- Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
+  runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).

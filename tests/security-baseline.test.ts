@@ -2,7 +2,7 @@
  * Regressionstests für die Sicherheitsvorgaben, die sich statisch prüfen lassen.
  * Sie schlagen fehl, sobald jemand (auch versehentlich) eine Vorgabe aufweicht.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -48,6 +48,31 @@ describe('Content-Security-Policy', () => {
     expect(csp.get('require-trusted-types-for')).toEqual(["'script'"]);
   });
 
+  it('erlaubt Bilder nur von self und als data:-URL (Logo), nicht blob:', () => {
+    expect(csp.get('img-src')).toEqual(["'self'", 'data:']);
+    expect(cspLine?.[1]).not.toContain('blob:');
+  });
+
+  it('Skripte: nur self, WebAssembly nur über wasm-unsafe-eval', () => {
+    expect(csp.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  });
+
+  it('Verbindungen nur zum eigenen Server (fetch der .wasm)', () => {
+    expect(csp.get('connect-src')).toEqual(["'self'"]);
+  });
+
+  it('keine Worker, Frames oder Objekte', () => {
+    for (const name of ['worker-src', 'frame-src', 'child-src', 'object-src', 'font-src', 'media-src']) {
+      expect(csp.get(name), name).toEqual(["'none'"]);
+    }
+  });
+
+  it('data: ist nur für Bilder erlaubt', () => {
+    for (const [name, values] of csp) {
+      if (name !== 'img-src') expect(values, name).not.toContain('data:');
+    }
+  });
+
   it('erlaubt keine fremden Hosts oder Wildcards', () => {
     for (const [name, values] of csp) {
       for (const value of values) {
@@ -77,7 +102,7 @@ describe('weitere Security-Header', () => {
     }
   });
 
-  it('HSTS wird nicht im Container gesetzt (gehört in NPMplus)', () => {
+  it('HSTS wird nicht im Container gesetzt (gehört in den Reverse Proxy)', () => {
     expect(headers).not.toMatch(/^\s*add_header\s+Strict-Transport-Security/m);
   });
 });
@@ -187,6 +212,57 @@ describe('Container', () => {
   });
 });
 
+// .github fehlt im Docker-Build-Kontext (.dockerignore) – dort werden diese Tests übersprungen.
+const workflowDir = join(root, '.github', 'workflows');
+describe.skipIf(!existsSync(workflowDir))('CI (GitHub Actions)', () => {
+  const workflows = existsSync(workflowDir)
+    ? readdirSync(workflowDir)
+        .filter((name) => /\.ya?ml$/.test(name))
+        .map((name) => ({ name, text: read(`.github/workflows/${name}`) }))
+    : [];
+
+  it('gibt es', () => {
+    expect(workflows.length).toBeGreaterThan(0);
+  });
+
+  it('pinnt jede Action per vollständigem Commit-SHA', () => {
+    for (const { name, text } of workflows) {
+      for (const match of text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+        const ref = match[1] ?? '';
+        if (ref.startsWith('./')) continue;
+        expect(ref, `${name}: ${ref}`).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      }
+    }
+  });
+
+  it('setzt die Standardrechte auf leer', () => {
+    for (const { name, text } of workflows) {
+      expect(text, name).toMatch(/^permissions: \{\}$/m);
+      expect(text, name).not.toMatch(/write-all|read-all/);
+    }
+  });
+
+  it('speichert beim Checkout keine Zugangsdaten', () => {
+    for (const { name, text } of workflows) {
+      const checkouts = text.match(/uses: actions\/checkout@/g)?.length ?? 0;
+      const without = text.match(/persist-credentials: false/g)?.length ?? 0;
+      expect(without, name).toBe(checkouts);
+    }
+  });
+
+  it('verwendet pull_request_target nicht', () => {
+    for (const { name, text } of workflows) expect(text, name).not.toContain('pull_request_target');
+  });
+
+  it('installiert Abhängigkeiten nur per npm ci --ignore-scripts', () => {
+    for (const { name, text } of workflows) {
+      for (const match of text.matchAll(/\bnpm (ci|install|i)\b[^\n]*/g)) {
+        expect(match[0], name).toMatch(/^npm ci --ignore-scripts/);
+      }
+    }
+  });
+});
+
 describe('Trojan-Source-Schutz', () => {
   // Unsichtbare oder richtungsändernde Unicode-Zeichen im Quelltext können Code
   // anders aussehen lassen, als er ausgeführt wird (CVE-2021-42574).
@@ -199,6 +275,7 @@ describe('Trojan-Source-Schutz', () => {
     join(root, 'vite.config.ts'),
     join(root, 'Dockerfile'),
     join(root, 'compose.yaml'),
+    ...(existsSync(workflowDir) ? walk(workflowDir) : []),
   ];
 
   it('kein Quelltext enthält Bidi-, Zero-Width- oder C1-Steuerzeichen', () => {
