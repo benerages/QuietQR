@@ -4,40 +4,49 @@ import { el, replaceChildren } from './dom.ts';
 import { createField, type FieldControl } from './fields.ts';
 import type { AppState, Store } from './state.ts';
 
-const isContentTypeId = (value: string): value is ContentTypeId =>
-  (contentTypeIds as readonly string[]).includes(value);
-
 export class ContentForm {
   readonly element: HTMLElement;
+  private readonly typeButtons = new Map<ContentTypeId, HTMLButtonElement>();
   private readonly fieldsContainer: HTMLElement;
   private readonly generalError: HTMLElement;
   private controls: FieldControl[] = [];
   private renderedType: ContentTypeId | null = null;
 
   constructor(private readonly store: Store) {
-    const select = el(
-      'select',
-      { attrs: { id: 'content-type', name: 'content-type' } },
-      contentTypeIds.map((id) => el('option', { text: t(contentTypes[id].labelKey), attrs: { value: id } })),
+    const typeGrid = el(
+      'div',
+      {
+        className: 'type-grid',
+        attrs: { id: 'content-type', role: 'group', 'aria-label': t('content.type') },
+      },
+      contentTypeIds.map((id) => {
+        const active = id === store.current.typeId;
+        const btn = el('button', {
+          className: active ? 'type-pill active' : 'type-pill',
+          text: t(contentTypes[id].labelKey),
+          attrs: {
+            type: 'button',
+            id: `type-${id}`,
+            'aria-pressed': String(active),
+          },
+        });
+        btn.addEventListener('click', () => store.setType(id));
+        this.typeButtons.set(id, btn);
+        return btn;
+      }),
     );
-    select.value = store.current.typeId;
-    select.addEventListener('change', () => {
-      if (isContentTypeId(select.value)) store.setType(select.value);
-    });
 
     this.generalError = el('p', { className: 'field-error', attrs: { hidden: true } });
     this.fieldsContainer = el('div', { className: 'fields' });
-    this.element = el('div', { className: 'content-form' }, [
-      el('div', { className: 'field' }, [
-        el('label', { text: t('content.type'), attrs: { for: 'content-type' } }),
-        select,
-      ]),
-      this.fieldsContainer,
-      this.generalError,
-    ]);
+    this.element = el('div', { className: 'content-form' }, [typeGrid, this.fieldsContainer, this.generalError]);
   }
 
   update(state: Readonly<AppState>, result: ContentResult): void {
+    for (const [id, btn] of this.typeButtons) {
+      const active = id === state.typeId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
     if (this.renderedType !== state.typeId) this.rebuild(state);
 
     const values = state.values[state.typeId];

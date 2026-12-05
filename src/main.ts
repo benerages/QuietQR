@@ -1,7 +1,7 @@
 import './styles.css';
 import { contentTypes } from './content/index.ts';
 import { clearLogoBitmapCache } from './export/raster.ts';
-import { defaultLocale, getLocale, setLocale, t } from './i18n/index.ts';
+import { type Locale, setLocale, t } from './i18n/index.ts';
 import type { Design } from './render/design.ts';
 import { type DesignEncodeResult, encodeForDesign } from './render/encode-design.ts';
 import { buildSvgModel, type LogoImage, type SvgModel } from './render/svg-model.ts';
@@ -11,7 +11,7 @@ import { replaceChildren } from './ui/dom.ts';
 import { ExportPanel } from './ui/export-panel.ts';
 import { LogoForm } from './ui/logo-form.ts';
 import { Preview } from './ui/preview.ts';
-import { buildShell } from './ui/shell.ts';
+import { buildShell, type ShellHandle } from './ui/shell.ts';
 import { type AppState, Store } from './ui/state.ts';
 
 /** true, solange alle Felder des aktuellen Typs noch ihre Standardwerte haben. */
@@ -22,19 +22,49 @@ function isPristine(state: Readonly<AppState>): boolean {
 }
 
 function start(): void {
-  setLocale(defaultLocale);
-  document.documentElement.lang = getLocale();
-  document.title = t('app.title');
-
   const root = document.getElementById('app');
   if (!root) throw new Error('Wurzelelement #app fehlt.');
 
   const store = new Store();
-  const contentForm = new ContentForm(store);
-  const designForm = new DesignForm(store);
-  const logoForm = new LogoForm(store);
-  const preview = new Preview();
-  const exportPanel = new ExportPanel();
+
+  let mountedLocale: Locale | null = null;
+  let shell!: ShellHandle;
+  let contentForm!: ContentForm;
+  let designForm!: DesignForm;
+  let logoForm!: LogoForm;
+  let preview!: Preview;
+  let exportPanel: ExportPanel | null = null;
+
+  const mount = (locale: Locale, restoreFocus: boolean): void => {
+    const previousOptions = exportPanel?.selectedOptions;
+    exportPanel?.dispose();
+
+    setLocale(locale);
+    document.documentElement.lang = locale;
+    document.title = t('app.title');
+
+    contentForm = new ContentForm(store);
+    designForm = new DesignForm(store);
+    logoForm = new LogoForm(store);
+    preview = new Preview();
+    exportPanel = new ExportPanel(previousOptions);
+    mountedLocale = locale;
+
+    shell = buildShell({
+      locale,
+      theme: store.current.theme,
+      onLocaleChange: (next) => store.setLocale(next),
+      onThemeChange: (next) => store.setTheme(next),
+      content: contentForm.element,
+      design: designForm.element,
+      logo: logoForm.element,
+      preview: preview.element,
+      export: exportPanel.element,
+    });
+    replaceChildren(root, [shell.element]);
+
+    if (restoreFocus) document.getElementById(`lang-${locale}`)?.focus();
+  };
 
   // Kodierung und SVG-Modell nur neu berechnen, wenn sich Inhalt, Gestaltung oder Logo ändern
   // (nicht bei reinen Fokus-/touch-Ereignissen – sonst würde der Export-Button beim Klick kurz gesperrt).
@@ -47,6 +77,10 @@ function start(): void {
   } | null = null;
 
   const render = (state: Readonly<AppState>): void => {
+    document.documentElement.dataset['theme'] = state.theme;
+    if (mountedLocale !== state.locale) mount(state.locale, mountedLocale !== null);
+    shell.updateTheme(state.theme);
+
     const content = contentTypes[state.typeId].encode(state.values[state.typeId]);
     const { logo, design } = state;
     if (logo === null) clearLogoBitmapCache();
@@ -77,7 +111,7 @@ function start(): void {
       enlargedForLogo: encoded?.enlargedForLogo ?? false,
       pristine: isPristine(state),
     });
-    exportPanel.update({
+    exportPanel?.update({
       model,
       payload: content.ok ? content.payload : '',
       design,
@@ -87,15 +121,6 @@ function start(): void {
     });
   };
 
-  replaceChildren(root, [
-    buildShell({
-      content: contentForm.element,
-      design: designForm.element,
-      logo: logoForm.element,
-      preview: preview.element,
-      export: exportPanel.element,
-    }),
-  ]);
   store.subscribe(render);
   render(store.current);
 }

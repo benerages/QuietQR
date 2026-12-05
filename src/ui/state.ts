@@ -1,12 +1,21 @@
 import { type ContentTypeId, contentTypeIds, contentTypes, type FieldValue } from '../content/index.ts';
+import { defaultLocale, type Locale } from '../i18n/index.ts';
 import { type Design, defaultDesign } from '../render/design.ts';
 import type { LogoImage } from '../render/svg-model.ts';
+
+export type ThemeMode = 'light' | 'dark';
+
+function detectTheme(): ThemeMode {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 /**
  * Anwendungszustand – nur im Arbeitsspeicher. Es wird nichts in
  * localStorage, Cookies, URL oder sonstwo abgelegt.
  */
 export interface AppState {
+  locale: Locale;
+  theme: ThemeMode;
   typeId: ContentTypeId;
   values: Record<ContentTypeId, Record<string, FieldValue>>;
   /** Felder, mit denen schon interagiert wurde (erst dann Fehler anzeigen). */
@@ -32,6 +41,8 @@ type Listener = (state: Readonly<AppState>) => void;
 
 export class Store {
   private readonly state: AppState = {
+    locale: defaultLocale,
+    theme: detectTheme(),
     typeId: 'url',
     values: initialValues(),
     touched: initialTouched(),
@@ -47,6 +58,18 @@ export class Store {
 
   subscribe(listener: Listener): void {
     this.listeners.add(listener);
+  }
+
+  setLocale(locale: Locale): void {
+    if (this.state.locale === locale) return;
+    this.state.locale = locale;
+    this.emit();
+  }
+
+  setTheme(theme: ThemeMode): void {
+    if (this.state.theme === theme) return;
+    this.state.theme = theme;
+    this.emit();
   }
 
   setType(typeId: ContentTypeId): void {

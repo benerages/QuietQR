@@ -68,7 +68,7 @@ export class ExportPanel {
   private result: ReadbackResult | null = null;
   private busy = false;
 
-  constructor() {
+  constructor(initial?: { readonly pngSize?: number; readonly printSize?: PrintSizeMm }) {
     this.verifyStatus = el('p', { className: 'note', attrs: { role: 'status' } });
     this.verifyAlert = el('div', { className: 'verify-alert', attrs: { role: 'alert', hidden: true } });
     this.exportStatus = el('p', { className: 'note muted', attrs: { role: 'status' } });
@@ -78,7 +78,11 @@ export class ExportPanel {
       { attrs: { id: 'export-png-size', name: 'export-png-size', 'aria-describedby': 'export-png-actual' } },
       pngTargets.map((px) => el('option', { text: t('export.pngOption', { px }), attrs: { value: String(px) } })),
     );
-    this.pngSize.value = String(DEFAULT_PNG_TARGET);
+    const pngTarget =
+      initial?.pngSize !== undefined && (pngTargets as readonly number[]).includes(initial.pngSize)
+        ? initial.pngSize
+        : DEFAULT_PNG_TARGET;
+    this.pngSize.value = String(pngTarget);
     this.pngActual = el('p', { className: 'field-help', attrs: { id: 'export-png-actual' } });
     this.pngSize.addEventListener('change', () => this.updatePngActual());
 
@@ -87,20 +91,31 @@ export class ExportPanel {
       { attrs: { id: 'export-print-size', name: 'export-print-size', 'aria-describedby': 'export-print-info' } },
       printSizesMm.map((mm) => el('option', { text: t('export.printOption', { mm }), attrs: { value: String(mm) } })),
     );
-    this.printSize.value = String(DEFAULT_PRINT_MM);
+    this.printSize.value = String(initial?.printSize ?? DEFAULT_PRINT_MM);
     this.printInfo = el('p', { className: 'field-help', attrs: { id: 'export-print-info' } });
     this.printSize.addEventListener('change', () => this.updatePrintInfo());
 
-    const button = (format: ExportFormat, key: MessageKey): HTMLButtonElement => {
-      const b = el('button', { className: 'primary', text: t(key), attrs: { type: 'button', id: `export-${format}` } });
+    const button = (format: ExportFormat, key: MessageKey, primary: boolean): HTMLButtonElement => {
+      const b = el('button', {
+        className: primary ? 'primary export-btn-main' : 'secondary export-btn-sub',
+        text: t(key),
+        attrs: { type: 'button', id: `export-${format}` },
+      });
       b.addEventListener('click', () => void this.export(format));
       return b;
     };
-    this.buttons = [button('png', 'export.png'), button('svg', 'export.svg'), button('pdf', 'export.pdf')];
+    const pngButton = button('png', 'export.png', true);
+    const svgButton = button('svg', 'export.svg', false);
+    const pdfButton = button('pdf', 'export.pdf', false);
+    this.buttons = [pngButton, svgButton, pdfButton];
 
     this.element = el('div', { className: 'export-panel' }, [
       this.verifyStatus,
       this.verifyAlert,
+      el('div', { className: 'export-actions' }, [
+        pngButton,
+        el('div', { className: 'export-secondary-row' }, [svgButton, pdfButton]),
+      ]),
       el('div', { className: 'field-grid' }, [
         el('div', { className: 'field' }, [
           el('label', { text: t('export.pngSize'), attrs: { for: 'export-png-size' } }),
@@ -113,10 +128,18 @@ export class ExportPanel {
           this.printInfo,
         ]),
       ]),
-      el('div', { className: 'button-row' }, this.buttons),
       el('p', { className: 'field-help', text: t('export.vectorHelp') }),
       this.exportStatus,
     ]);
+  }
+
+  get selectedOptions(): { readonly pngSize: number; readonly printSize: PrintSizeMm } {
+    return { pngSize: Number(this.pngSize.value), printSize: this.selectedPrintSize() };
+  }
+
+  dispose(): void {
+    this.generation++;
+    clearTimeout(this.timer);
   }
 
   update(input: ExportInput): void {

@@ -6,7 +6,7 @@ QuietQR is a small static web app served by a hardened, read-only nginx containe
 export and the readback check all happen client-side. The server only delivers static files: it accepts no input,
 no uploads and no images, stores nothing and sets no cookies.
 
-> The user interface is currently available in German only.
+> The user interface defaults to English and includes a German (`DE`) language switch.
 
 ## Features
 

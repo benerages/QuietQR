@@ -1,16 +1,25 @@
-import { de, type MessageKey, type Messages } from './de.ts';
+import { de } from './de.ts';
+import { en, type MessageKey, type Messages } from './en.ts';
 
 /**
- * Registrierte Sprachen. Weitere Sprachen werden hier ergänzt und
- * müssen den Typ `Messages` vollständig erfüllen.
+ * Registrierte Sprachen. Englisch ist Hauptsprache, Deutsch Sekundärsprache.
+ * Weitere Sprachen werden hier ergänzt und müssen den Typ `Messages` erfüllen.
  */
 export const locales = {
+  en,
   de,
 } as const satisfies Record<string, Messages>;
 
 export type Locale = keyof typeof locales;
 
-export const defaultLocale: Locale = 'de';
+export const localeLabels: Readonly<Record<Locale, string>> = {
+  en: 'English',
+  de: 'Deutsch',
+};
+
+export const localeIds: readonly Locale[] = ['en', 'de'];
+
+export const defaultLocale: Locale = 'en';
 
 let current: Locale = defaultLocale;
 

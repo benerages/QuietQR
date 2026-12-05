@@ -43,7 +43,7 @@ async function decodeSvg(page: Page, svg: Uint8Array): Promise<Uint8Array | null
   return decodeImageFile(new Uint8Array(png));
 }
 
-const verified = 'Rücklesetest bestanden';
+const verified = 'Readback check passed';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -83,7 +83,7 @@ test('URL: PNG, SVG und PDF werden exportiert und sind lesbar', async ({ page })
   }
 
   await page.selectOption('#export-print-size', '30');
-  await expect(page.locator('#export-print-info')).toContainText('ein Modul misst');
+  await expect(page.locator('#export-print-info')).toContainText('one module measures');
   const svg = await downloadBytes(page, '#export-svg');
   expect(svg.name).toBe('quietqr-url-30mm.svg');
   expect(Buffer.from(svg.bytes).toString('utf8')).toContain('width="30mm" height="30mm"');
@@ -104,7 +104,7 @@ test('URL: PNG, SVG und PDF werden exportiert und sind lesbar', async ({ page })
 });
 
 test('WLAN mit Sonderzeichen und Umlauten wird exakt zurückgelesen', async ({ page }) => {
-  await page.selectOption('#content-type', 'wifi');
+  await page.click('#type-wifi');
   const values = { ssid: 'Café;Netz,"1"', security: 'wpa2', password: 'pa:ss;w,o"rd\\x', hidden: false };
   await page.fill('#f-wifi-ssid', values.ssid);
   await page.fill('#f-wifi-password', values.password);
@@ -123,9 +123,9 @@ test('Logo: ECC H, Export lesbar, SVG enthält nur das neu gerenderte PNG', asyn
   const url = 'https://example.ch/mit-logo';
   await page.fill('#f-url-url', url);
   await page.setInputFiles('#logo-file', { name: 'logo.png', mimeType: 'image/png', buffer: logoPng() });
-  await expect(page.locator('.logo-form')).toContainText('Logo geladen');
+  await expect(page.locator('.logo-form')).toContainText('Logo loaded');
   await expect(page.locator('#design-ecc')).toBeDisabled();
-  await expect(page.locator('.preview-info')).toContainText('Fehlerkorrektur H');
+  await expect(page.locator('.preview-info')).toContainText('Error correction H');
   await expect(page.locator('#export')).toContainText(verified);
 
   for (const plate of ['none', 'background', 'border']) {
@@ -151,16 +151,18 @@ test('SVG als Logo wird abgelehnt, auch mit falscher Endung', async ({ page }) =
   await page.fill('#f-url-url', 'https://example.ch/');
   const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
   await page.setInputFiles('#logo-file', { name: 'logo.png', mimeType: 'image/png', buffer: svg });
-  await expect(page.locator('.logo-form [role=alert]')).toContainText('SVG-Dateien werden aus Sicherheitsgründen');
+  await expect(page.locator('.logo-form [role=alert]')).toContainText(
+    'SVG files are not supported for security reasons',
+  );
   await expect(page.locator('.qr-frame svg image')).toHaveCount(0);
 });
 
 test('kleine Druckgrösse: Hinweis auf zu kleine Module', async ({ page }) => {
   await page.fill('#f-url-url', `https://example.ch/${'x'.repeat(200)}`);
   await page.selectOption('#export-print-size', '20');
-  await expect(page.locator('#export-print-info')).toContainText('schwer lesbar');
+  await expect(page.locator('#export-print-info')).toContainText('hard for smartphones to read');
   await page.selectOption('#export-print-size', '100');
-  await expect(page.locator('#export-print-info')).not.toContainText('schwer lesbar');
+  await expect(page.locator('#export-print-info')).not.toContainText('hard for smartphones to read');
 });
 
 test('unlesbarer Code: Warnung mit Vorschlägen und gesperrter Export', async ({ page }) => {
@@ -169,9 +171,9 @@ test('unlesbarer Code: Warnung mit Vorschlägen und gesperrter Export', async ({
   await page.locator('#design-fg').fill('#f4f4f4');
   const alert = page.locator('#export [role=alert]');
   await expect(alert).toBeVisible();
-  await expect(alert).toContainText('nicht gelesen werden');
-  await expect(alert).toContainText('Kontrast erhöhen');
-  await expect(alert).toContainText('Export ist gesperrt');
+  await expect(alert).toContainText('could not be read');
+  await expect(alert).toContainText('Increase contrast');
+  await expect(alert).toContainText('Export is blocked');
   await expect(page.locator('#export')).not.toContainText(verified);
   for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeDisabled();
   // Wieder lesbar → Export wieder frei.
@@ -186,8 +188,8 @@ test('Prüfmodul nicht ladbar: Warnung, Export aber möglich', async ({ page }) 
   const url = 'https://example.ch/ungeprueft';
   await page.fill('#f-url-url', url);
   const alert = page.locator('#export [role=alert]');
-  await expect(alert).toContainText('Rücklesetest nicht möglich');
-  await expect(alert).not.toContainText('Export ist gesperrt');
+  await expect(alert).toContainText('readback check unavailable');
+  await expect(alert).not.toContainText('Export is blocked');
   for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeEnabled();
   const png = await downloadBytes(page, '#export-png');
   expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
@@ -198,11 +200,33 @@ test('ohne gültigen Inhalt ist der Export gesperrt', async ({ page }) => {
 });
 
 test('Fokuswechsel aus leerem optionalem Feld auf Export-Button lädt direkt herunter', async ({ page }) => {
-  await page.selectOption('#content-type', 'vcard');
+  await page.click('#type-vcard');
   await page.fill('#f-vcard-firstName', 'Anna');
   await expect(page.locator('#export .note.ok')).toContainText(verified);
   // In unberührtes optionales Feld klicken und direkt auf PNG-Export klicken (blur darf Klick nicht schlucken).
   await page.click('#f-vcard-lastName');
   const png = await downloadBytes(page, '#export-png');
   expect(png.name).toMatch(/^quietqr-vcard-\d+px\.png$/);
+});
+
+test('Sprachumschaltung: Englisch Standard, Deutsch wählbar unter Erhalt der Eingaben', async ({ page }) => {
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#content-heading')).toHaveText('Content');
+  await page.fill('#f-url-url', 'https://example.ch/');
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+
+  await page.click('#lang-de');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('#content-heading')).toHaveText('Inhalt');
+  await expect(page.locator('#f-url-url')).toHaveValue('https://example.ch/');
+  await expect(page.locator('#export .note.ok')).toContainText('Rücklesetest bestanden');
+
+  await page.click('#lang-en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#content-heading')).toHaveText('Content');
+
+  await page.click('#theme-dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.click('#theme-light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

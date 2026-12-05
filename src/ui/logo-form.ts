@@ -7,6 +7,7 @@ import type { LogoImage } from '../render/svg-model.ts';
 import { el } from './dom.ts';
 import type { Store } from './state.ts';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const limits = { maxMb: LOGO_MAX_BYTES / (1024 * 1024), maxPx: LOGO_MAX_DIMENSION };
 
 const errorKeys: Readonly<Record<LoadError, MessageKey>> = {
@@ -18,6 +19,25 @@ const errorKeys: Readonly<Record<LoadError, MessageKey>> = {
   dimensions: 'error.logo.dimensions',
   decode: 'error.logo.decode',
 };
+
+function uploadIcon(): SVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M12 15V4', 'M7.5 8.5L12 4l4.5 4.5', 'M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2']) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
 
 export class LogoForm {
   readonly element: HTMLElement;
@@ -34,6 +54,7 @@ export class LogoForm {
     const design = store.current.design;
 
     const fileInput = el('input', {
+      className: 'sr-only',
       attrs: {
         type: 'file',
         id: 'logo-file',
@@ -51,8 +72,21 @@ export class LogoForm {
       if (file !== undefined) void this.handleFile(file);
     });
 
+    const chooseButton = el('button', {
+      className: 'secondary logo-choose',
+      text: t('logo.choose'),
+      attrs: { type: 'button' },
+    });
+    chooseButton.addEventListener('click', () => fileInput.click());
+
     this.status = el('p', { className: 'note', attrs: { role: 'status' } });
     this.error = el('p', { className: 'field-error', attrs: { role: 'alert', hidden: true } });
+    if (store.current.logo !== null) {
+      this.status.textContent = t('logo.loaded', {
+        width: store.current.logo.width,
+        height: store.current.logo.height,
+      });
+    }
 
     this.removeButton = el('button', {
       className: 'secondary',
@@ -63,7 +97,32 @@ export class LogoForm {
       this.generation++;
       store.setLogo(null);
       this.showStatus(t('logo.removed'));
-      fileInput.focus();
+      chooseButton.focus();
+    });
+
+    const dropzone = el('div', { className: 'logo-dropzone' }, [
+      el('div', { className: 'logo-drop-info' }, [
+        el('span', { className: 'logo-drop-icon' }, [uploadIcon()]),
+        el('div', {}, [
+          el('label', { className: 'logo-drop-title', text: t('logo.dropTitle'), attrs: { for: 'logo-file' } }),
+          el('p', { className: 'field-help', text: t('logo.help', limits), attrs: { id: 'logo-file-help' } }),
+        ]),
+      ]),
+      el('div', { className: 'logo-drop-actions' }, [fileInput, chooseButton, this.removeButton]),
+    ]);
+
+    dropzone.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      dropzone.classList.add('dragging');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dragging');
+    });
+    dropzone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      dropzone.classList.remove('dragging');
+      const file = event.dataTransfer?.files[0];
+      if (file !== undefined) void this.handleFile(file);
     });
 
     this.sizeInput = el('input', {
@@ -106,16 +165,7 @@ export class LogoForm {
       ]),
     ]);
 
-    this.element = el('div', { className: 'logo-form' }, [
-      el('div', { className: 'field' }, [
-        el('label', { text: t('logo.file'), attrs: { for: 'logo-file' } }),
-        el('div', { className: 'input-row' }, [fileInput, this.removeButton]),
-        el('p', { className: 'field-help', text: t('logo.help', limits), attrs: { id: 'logo-file-help' } }),
-        this.status,
-        this.error,
-      ]),
-      this.options,
-    ]);
+    this.element = el('div', { className: 'logo-form' }, [dropzone, this.status, this.error, this.options]);
   }
 
   update(design: Readonly<Design>, logo: LogoImage | null): void {

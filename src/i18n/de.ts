@@ -1,15 +1,20 @@
 /**
  * Deutsche Texte (Schweizer Schreibweise, «ss» statt «ß»).
- * Diese Datei ist die Referenz: Jede weitere Sprache muss exakt
- * dieselben Schlüssel liefern (wird per Typ und Test erzwungen).
+ * Sekundärsprache; muss exakt dieselben Schlüssel wie en.ts liefern.
  * Platzhalter: {name} – werden beim Anzeigen ersetzt (nur als Text, nie als HTML).
  */
-export const de = {
+import type { Messages } from './en.ts';
+
+export const de: Messages = {
   'app.title': 'QuietQR',
   'app.tagline': 'QR-Codes erstellen – sicher, lokal und ohne Tracking.',
   'app.skipToContent': 'Zum Inhalt springen',
   'app.privacy':
     'Alle Eingaben und Bilder werden ausschliesslich in deinem Browser verarbeitet. Es werden keine Daten an den Server übertragen oder gespeichert.',
+  'app.language': 'Sprache',
+  'app.theme': 'Darstellung',
+  'theme.light': 'Hell',
+  'theme.dark': 'Dunkel',
 
   'section.content.heading': 'Inhalt',
   'section.design.heading': 'Gestaltung',
@@ -104,6 +109,7 @@ export const de = {
   // Gestaltung
   'design.foreground': 'Vordergrund (Module)',
   'design.background': 'Hintergrund',
+  'design.swapColors': 'Farben tauschen',
   'design.moduleShape': 'Modulform',
   'design.finderShape': 'Positionsmarker',
   'design.ecc': 'Fehlerkorrektur',
@@ -125,6 +131,8 @@ export const de = {
 
   // Logo
   'logo.file': 'Bilddatei',
+  'logo.dropTitle': 'Logo hier ablegen oder Datei wählen',
+  'logo.choose': 'Bild wählen',
   'logo.help':
     'PNG, JPEG oder WebP, höchstens {maxMb} MB und {maxPx} × {maxPx} Pixel. SVG wird aus Sicherheitsgründen nicht unterstützt. Das Bild wird nur in deinem Browser verarbeitet und ohne Metadaten neu gespeichert.',
   'logo.loading': 'Bild wird geprüft …',
@@ -192,7 +200,4 @@ export const de = {
   'suggest.shape': 'Modulform «Eckig» und eckige Positionsmarker wählen.',
   'suggest.content': 'Inhalt kürzen, damit der Code weniger Module braucht.',
   'preview.svgTitle': 'QR-Code',
-} as const;
-
-export type MessageKey = keyof typeof de;
-export type Messages = Readonly<Record<MessageKey, string>>;
+};
