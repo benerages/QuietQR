@@ -171,7 +171,7 @@ export const de: Messages = {
 
   // Export
   'export.pngSize': 'PNG-Grösse',
-  'export.pngOption': 'ca. {px} × {px} Pixel',
+  'export.pngOption': '{px} × {px} px',
   'export.pngActual': 'Ergibt {px} × {px} Pixel ({ppm} Pixel pro Modul, für scharfe Kanten ganzzahlig).',
   'export.png': 'PNG herunterladen',
   'export.svg': 'SVG herunterladen',

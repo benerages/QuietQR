@@ -167,7 +167,7 @@ export const en = {
 
   // Export
   'export.pngSize': 'PNG size',
-  'export.pngOption': 'approx. {px} × {px} pixels',
+  'export.pngOption': '{px} × {px} px',
   'export.pngActual': 'Produces {px} × {px} pixels ({ppm} pixels per module, integer for crisp edges).',
   'export.png': 'Download PNG',
   'export.svg': 'Download SVG',
