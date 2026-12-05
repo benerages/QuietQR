@@ -1,6 +1,6 @@
 {
   "name": "quietqr",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Privacy-first, self-hosted QR code generator. Everything runs in your browser - no uploads, no tracking, no backend.",
   "license": "MIT",
