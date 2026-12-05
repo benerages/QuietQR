@@ -96,7 +96,10 @@ Lizenz: **MIT**.
 - **Erster Publish (main, 05.12.2026): erfolgreich.** `ghcr.io/benerages/quietqr:edge`, Digest
   `sha256:8cb1889ed7558aa7e1e84a25b79228b5c36bc4f1ef32ead5c8f5da2f5533240a`; Grype amd64/arm64 ohne Befund, SBOM
   attestiert, cosign verify in der CI bestanden; Paket ist öffentlich (anonymer Pull geprüft).
-- **Release v0.1.0: vorbereitet** (`CHANGELOG.md`). Tag `v0.1.0` setzt der Nutzer nach dem Merge auf `main`.
+- **Release v0.1.0: veröffentlicht (05.12.2026).** Tag `v0.1.0` → Commit `3f6263f` (lightweight; enthält
+  `CHANGELOG.md` noch nicht, Tag bewusst nicht verschoben). Image `ghcr.io/benerages/quietqr:0.1.0` (= `0.1`, `latest`),
+  Digest `sha256:1ba402cf5623b0c4d44c646932727c9928de5031782220819def8d793eb415eb`; Grype amd64/arm64 ohne Befund,
+  signiert (Identität `refs/tags/v0.1.0`), SBOM attestiert. Künftige Tags annotiert (`git tag -a`).
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
@@ -159,10 +162,9 @@ Lizenz: **MIT**.
 ## Offene Punkte beim Nutzer
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
-- Renovate-Onboarding-PR #1 (`renovate/configure`) schliessen; Konfiguration liegt in `renovate.json`.
 - Branch-Schutz für `main` mit Pflicht-Checks («Lint, Typecheck, Tests, Build, Audit», «E2E (Playwright)»,
   «Image bauen und scannen»); Actions-Workflow-Rechte auf «Read repository contents».
 - Private Vulnerability Reporting aktivieren (Meldeweg in `SECURITY.md`).
-- Release-Tag `v0.1.0` setzen und GitHub-Release mit den Notizen aus `CHANGELOG.md` anlegen.
+- GitHub-Release zum Tag `v0.1.0` mit den Notizen aus `CHANGELOG.md` anlegen (falls noch nicht geschehen).
 - Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
   runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).
