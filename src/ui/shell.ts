@@ -6,9 +6,10 @@ export interface ShellParts {
   readonly design: HTMLElement;
   readonly logo: HTMLElement;
   readonly preview: HTMLElement;
+  readonly export: HTMLElement;
 }
 
-/** Grundlayout. Der Export-Bereich folgt in Phase 4. */
+/** Grundlayout. */
 export function buildShell(parts: ShellParts): HTMLElement {
   const skipLink = el('a', {
     className: 'skip-link',
@@ -29,7 +30,7 @@ export function buildShell(parts: ShellParts): HTMLElement {
     ]),
     el('div', { className: 'column column-output' }, [
       section('preview', 'section.preview.heading', parts.preview),
-      section('export', 'section.export.heading', el('p', { className: 'muted', text: t('status.underConstruction') })),
+      section('export', 'section.export.heading', parts.export),
     ]),
   ]);
 

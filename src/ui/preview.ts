@@ -1,15 +1,15 @@
 import type { ContentResult } from '../content/index.ts';
 import { t } from '../i18n/index.ts';
 import type { EccLevel, EncodeResult } from '../qr/encode.ts';
-import type { Design } from '../render/design.ts';
 import { createSvgElement } from '../render/svg-dom.ts';
-import { buildSvgModel, type LogoImage } from '../render/svg-model.ts';
+import type { LogoImage, SvgModel } from '../render/svg-model.ts';
 import { el, replaceChildren } from './dom.ts';
 
 export interface PreviewInput {
   readonly content: ContentResult;
   readonly qr: EncodeResult | null;
-  readonly design: Readonly<Design>;
+  /** Bereits berechnetes Modell (gleiches Modell wie für Export und Prüfung). */
+  readonly model: SvgModel | null;
   readonly logo: LogoImage | null;
   /** Fehlerkorrektur nach Logo-Regel (mit Logo immer H). */
   readonly requestedEcc: EccLevel;
@@ -46,7 +46,7 @@ export class Preview {
     ]);
   }
 
-  update({ content, qr, design, logo, requestedEcc, enlargedForLogo, pristine }: PreviewInput): void {
+  update({ content, qr, model, logo, requestedEcc, enlargedForLogo, pristine }: PreviewInput): void {
     if (!content.ok || qr === null) {
       this.showEmpty(pristine ? t('preview.empty') : t('preview.invalid'));
       return;
@@ -62,8 +62,12 @@ export class Preview {
       return;
     }
 
+    if (model === null) {
+      this.showEmpty(t('error.qr.invalidText'), true);
+      return;
+    }
+
     const { matrix } = qr;
-    const model = buildSvgModel(matrix, design, logo);
     replaceChildren(this.frame, [createSvgElement(model, t('preview.svgTitle'))]);
     this.frame.classList.remove('empty');
     this.status.textContent = '';

@@ -53,6 +53,20 @@ describe('Content-Security-Policy', () => {
     expect(cspLine?.[1]).not.toContain('blob:');
   });
 
+  it('Skripte: nur self, WebAssembly nur über wasm-unsafe-eval', () => {
+    expect(csp.get('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  });
+
+  it('Verbindungen nur zum eigenen Server (fetch der .wasm)', () => {
+    expect(csp.get('connect-src')).toEqual(["'self'"]);
+  });
+
+  it('keine Worker, Frames oder Objekte', () => {
+    for (const name of ['worker-src', 'frame-src', 'child-src', 'object-src', 'font-src', 'media-src']) {
+      expect(csp.get(name), name).toEqual(["'none'"]);
+    }
+  });
+
   it('data: ist nur für Bilder erlaubt', () => {
     for (const [name, values] of csp) {
       if (name !== 'img-src') expect(values, name).not.toContain('data:');

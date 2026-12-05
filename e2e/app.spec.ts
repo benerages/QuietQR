@@ -1,0 +1,166 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Download, type Page } from '@playwright/test';
+import { contentTypes } from '../src/content/index.ts';
+import { decodeImageFile, logoPng, utf8 } from './helpers.ts';
+
+/** Sammelt Konsolenfehler, Laufzeitfehler und Anfragen an fremde Origins. */
+function watch(page: Page): { problems: string[] } {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (!['127.0.0.1:4173'].includes(url.host) && !['data:', 'blob:'].includes(url.protocol)) {
+      problems.push(`fremde Anfrage: ${r.url()}`);
+    }
+  });
+  return { problems };
+}
+
+async function downloadBytes(page: Page, button: string): Promise<{ name: string; bytes: Uint8Array }> {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click(button)]);
+  return { name: download.suggestedFilename(), bytes: new Uint8Array(await readFile(await pathOf(download))) };
+}
+
+async function pathOf(download: Download): Promise<string> {
+  const path = await download.path();
+  if (path === null) throw new Error('Download fehlgeschlagen');
+  return path;
+}
+
+/** Rendert ein exportiertes SVG in einer leeren Seite und liest es zurück. */
+async function decodeSvg(page: Page, svg: Uint8Array): Promise<Uint8Array | null> {
+  const other = await page.context().newPage();
+  const base64 = Buffer.from(svg).toString('base64');
+  await other.setContent(
+    `<body style="margin:0;background:#fff"><img id="i" width="600" height="600" src="data:image/svg+xml;base64,${base64}"></body>`,
+  );
+  await other.locator('#i').evaluate((img: HTMLImageElement) => img.decode());
+  const png = await other.locator('#i').screenshot();
+  await other.close();
+  return decodeImageFile(new Uint8Array(png));
+}
+
+const verified = 'Rücklesetest bestanden';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+});
+
+test('lädt unter strikter CSP ohne Fehler und ohne fremde Anfragen', async ({ page }) => {
+  const { problems } = watch(page);
+  const response = await page.goto('/');
+  expect(response?.headers()['content-security-policy']).toContain("default-src 'none'");
+  await page.fill('#f-url-url', 'https://example.ch/');
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+  // Trusted Types: HTML-Senken sind blockiert.
+  const blocked = await page.evaluate(() => {
+    try {
+      document.body.innerHTML = '<b>x</b>';
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(blocked).toBe(true);
+  // Die absichtliche innerHTML-Probe erzeugt genau eine erwartete Meldung.
+  expect(problems.filter((p) => !p.includes('TrustedHTML'))).toEqual([]);
+});
+
+test('URL: PNG, SVG und PDF werden exportiert und sind lesbar', async ({ page }) => {
+  const { problems } = watch(page);
+  const url = 'https://example.ch/quietqr/e2e?a=1&b=zwei';
+  await page.fill('#f-url-url', url);
+  await expect(page.locator('#export')).toContainText(verified);
+
+  for (const size of ['512', '4096']) {
+    await page.selectOption('#export-png-size', size);
+    const png = await downloadBytes(page, '#export-png');
+    expect(png.name).toMatch(/^quietqr-url-\d+px\.png$/);
+    expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
+  }
+
+  const svg = await downloadBytes(page, '#export-svg');
+  expect(svg.name).toBe('quietqr-url.svg');
+  expect(Buffer.from(svg.bytes).toString('utf8')).not.toContain('<script');
+  expect(await decodeSvg(page, svg.bytes)).toEqual(utf8(url));
+
+  const pdf = await downloadBytes(page, '#export-pdf');
+  expect(pdf.name).toBe('quietqr-url.pdf');
+  const text = Buffer.from(pdf.bytes).toString('latin1');
+  expect(text.startsWith('%PDF-1.4')).toBe(true);
+  expect(text.endsWith('%%EOF\n')).toBe(true);
+  expect(text).not.toContain('example.ch');
+
+  await expect(page.locator('#export [role=status]').last()).toContainText('quietqr-url.pdf');
+  expect(problems).toEqual([]);
+});
+
+test('WLAN mit Sonderzeichen und Umlauten wird exakt zurückgelesen', async ({ page }) => {
+  await page.selectOption('#content-type', 'wifi');
+  const values = { ssid: 'Café;Netz,"1"', security: 'wpa2', password: 'pa:ss;w,o"rd\\x', hidden: false };
+  await page.fill('#f-wifi-ssid', values.ssid);
+  await page.fill('#f-wifi-password', values.password);
+  await expect(page.locator('#export')).toContainText(verified);
+  // Erwarteter Inhalt aus demselben Kodierer (die Anzeige maskiert das Passwort).
+  const encoded = contentTypes.wifi.encode(values);
+  if (!encoded.ok) throw new Error('Kodierung fehlgeschlagen');
+  const payload = encoded.payload;
+  expect(payload).toContain('P:pa\\:ss\\;w\\,o\\"rd\\\\x;');
+  const png = await downloadBytes(page, '#export-png');
+  expect(await decodeImageFile(png.bytes)).toEqual(utf8(payload));
+});
+
+test('Logo: ECC H, Export lesbar, SVG enthält nur das neu gerenderte PNG', async ({ page }) => {
+  const { problems } = watch(page);
+  const url = 'https://example.ch/mit-logo';
+  await page.fill('#f-url-url', url);
+  await page.setInputFiles('#logo-file', { name: 'logo.png', mimeType: 'image/png', buffer: logoPng() });
+  await expect(page.locator('.logo-form')).toContainText('Logo geladen');
+  await expect(page.locator('#design-ecc')).toBeDisabled();
+  await expect(page.locator('.preview-info')).toContainText('Fehlerkorrektur H');
+  await expect(page.locator('#export')).toContainText(verified);
+
+  for (const plate of ['none', 'background', 'border']) {
+    await page.selectOption('#logo-plate', plate);
+    await expect(page.locator('#export')).toContainText(verified);
+    const png = await downloadBytes(page, '#export-png');
+    expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
+  }
+
+  const svg = Buffer.from((await downloadBytes(page, '#export-svg')).bytes).toString('utf8');
+  const hrefs = [...svg.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? '');
+  expect(hrefs.length).toBe(2);
+  for (const href of hrefs) expect(href).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+  expect(await decodeSvg(page, Buffer.from(svg))).toEqual(utf8(url));
+
+  const pdf = Buffer.from((await downloadBytes(page, '#export-pdf')).bytes).toString('latin1');
+  expect(pdf).toContain('/Subtype /Image');
+  expect(pdf).toContain('/SMask');
+  expect(problems).toEqual([]);
+});
+
+test('SVG als Logo wird abgelehnt, auch mit falscher Endung', async ({ page }) => {
+  await page.fill('#f-url-url', 'https://example.ch/');
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  await page.setInputFiles('#logo-file', { name: 'logo.png', mimeType: 'image/png', buffer: svg });
+  await expect(page.locator('.logo-form [role=alert]')).toContainText('SVG-Dateien werden aus Sicherheitsgründen');
+  await expect(page.locator('.qr-frame svg image')).toHaveCount(0);
+});
+
+test('unlesbarer Code: deutliche Warnung mit Vorschlägen', async ({ page }) => {
+  await page.fill('#f-url-url', 'https://example.ch/');
+  await expect(page.locator('#export')).toContainText(verified);
+  await page.locator('#design-fg').fill('#f4f4f4');
+  const alert = page.locator('#export [role=alert]');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('nicht gelesen werden');
+  await expect(alert).toContainText('Kontrast erhöhen');
+  await expect(page.locator('#export')).not.toContainText(verified);
+});
+
+test('ohne gültigen Inhalt ist der Export gesperrt', async ({ page }) => {
+  for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeDisabled();
+});

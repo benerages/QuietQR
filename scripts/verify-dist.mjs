@@ -7,6 +7,8 @@
 //     trägt einen SRI-Hash, und dieser passt zur ausgelieferten Datei.
 //  3. Keine externen Ressourcen (http://, https://, //) in index.html und CSS.
 //  4. Keine Source-Maps im Ergebnis.
+//  5. Keine bekannten CDN-Adressen in ausgelieferten Dateien (z. B. jsDelivr aus zxing-wasm).
+//  6. Jede .wasm-Datei ist per SRI-Hash im Code verankert, und der Hash passt.
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -68,9 +70,25 @@ for (const file of files.filter((f) => f.endsWith('.map'))) {
   errors.push(`Source-Map im Build: ${relative(dist, file)}`);
 }
 
+// 5. Keine CDN-Adressen
+const cdn = /jsdelivr|unpkg\.com|cdnjs|googleapis|gstatic|esm\.sh|skypack/i;
+for (const file of files.filter((f) => /\.(?:js|css|html)$/.test(f))) {
+  if (cdn.test(readFileSync(file, 'utf8'))) errors.push(`CDN-Adresse in ${relative(dist, file)}.`);
+}
+
+// 6. WebAssembly per SRI verankert
+const scripts = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).join('\n');
+const wasmFiles = files.filter((f) => f.endsWith('.wasm'));
+for (const file of wasmFiles) {
+  const hash = createHash('sha384').update(readFileSync(file)).digest('base64');
+  if (!scripts.includes(`sha384-${hash}`)) errors.push(`Kein passender SRI-Hash für ${relative(dist, file)} im Code.`);
+}
+
 if (errors.length > 0) {
   console.error('verify-dist: FEHLER');
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`verify-dist: OK (${files.length} Dateien, ${tags.length} SRI-geprüfte Verweise)`);
+console.log(
+  `verify-dist: OK (${files.length} Dateien, ${tags.length} SRI-geprüfte Verweise, ${wasmFiles.length} SRI-geprüfte .wasm)`,
+);

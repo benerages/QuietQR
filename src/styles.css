@@ -185,7 +185,8 @@ a {
 .fields,
 .content-form,
 .design-form,
-.logo-form {
+.logo-form,
+.export-panel {
   display: grid;
   gap: var(--space-3);
 }
@@ -332,6 +333,50 @@ button {
 
 button:hover {
   background: var(--bg);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+  background: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.verify-alert {
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.verify-alert[hidden] {
+  display: none;
+}
+
+.verify-alert p,
+.verify-alert ul {
+  margin: 0 0 var(--space-1);
+}
+
+.verify-alert .verify-title {
+  color: var(--danger);
+  font-weight: 700;
 }
 
 .field-help {

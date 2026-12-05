@@ -78,12 +78,15 @@ Lizenz: **MIT**.
   Test geprüft), acht Inhaltstypen (`src/content/`), SVG-Rendering mit Formen (`src/render/`),
   Oberfläche (`src/ui/`). 87 Tests. Manuell geprüft: 153 Codes mit zbar exakt zurückgelesen;
   Browser-Test unter echter CSP ohne Fehler, Trusted Types blockiert `innerHTML`.
-- **Phase 3 – Logo-Einbettung: umgesetzt, wartet auf OK.** Header-Prüfung per Magic Bytes (`src/logo/inspect.ts`),
+- **Phase 3 – Logo-Einbettung: erledigt.** Header-Prüfung per Magic Bytes (`src/logo/inspect.ts`),
   Dekodieren/Neu-Rendern als PNG (`src/logo/load.ts`), Codewort-Zuordnung (`src/qr/codewords.ts`, bitgenau gegen
   qrcodegen getestet), Platzierung nach Fehlerkorrektur-Budget (`src/render/logo-layout.ts`, `encode-design.ts`),
   Oberfläche `src/ui/logo-form.ts`. 196 Tests. Browser-Test unter echter CSP: PNG/JPEG/WebP ok, SVG/Bomben/defekte
   Dateien abgelehnt, alle Varianten mit zbar zurückgelesen.
-- Phase 4 – Export (PNG/SVG/PDF) und Rücklese-Prüfung mit zxing-wasm, Playwright-E2E
+- **Phase 4 – Export und Rücklese-Prüfung: umgesetzt, wartet auf OK.** Export PNG/SVG/PDF (`src/export/`, eigener
+  PDF-Generator mit Bögen→Bézier), Rücklesetest mit zxing-wasm 3.1.8 (`src/verify/`, Vergleich der Rohbytes),
+  Export-Panel `src/ui/export-panel.ts`. 238 Unit-Tests, 7 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
+  `vite preview` mit den nginx-Headern. 72 PDF-Varianten mit Poppler gerendert und mit zxing exakt zurückgelesen.
 - Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
 - Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
 
@@ -101,7 +104,16 @@ Lizenz: **MIT**.
   +2 Versionen, wenn das Logo dadurch ≥ 25 % grösser wird). Mit Logo immer ECC H.
 - Logo-Normalisierung auf max. 1024 px (längste Seite), Ausgabe immer neues PNG als data:-URL; CSP `img-src 'self' data:`.
 - Logo-Hintergrund: «keiner» / «weisse Fläche» / «weisse Fläche mit Rand» (gerundet, mehr Abstand) – fest weiss.
-- zxing-wasm lädt die `.wasm` standardmässig von jsDelivr → zwingend selbst ausliefern (locateFile/Override).
+- zxing-wasm: `.wasm` wird selbst per `fetch` mit SRI (`__ZXING_WASM_SRI__` aus vite.config) geladen und als
+  `wasmBinary` übergeben; das Vite-Plugin `zxingWithoutCdn` entfernt die jsDelivr-Adresse aus dem Bundle (Build bricht
+  ab, wenn sich der Code ändert → bei Updates prüfen). verify-dist prüft: keine CDN-Adressen, .wasm per SRI verankert.
+- CSP Phase 4: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'` (nur die .wasm).
+- Rücklesetest: tryInvert aus (invertierte Codes gelten als unlesbar), Vergleich der Rohbytes mit UTF-8 des Inhalts.
+  Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft genau die exportierte Grafik. Bei Fehlschlag
+  deutliche Warnung + Vorschläge, Export wird **nicht** blockiert.
+- PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: 100 × 100 mm.
+  PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>[-<px>px].<ext>` (Positivliste).
+- E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
 - Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
   Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.
 
@@ -116,4 +128,5 @@ Lizenz: **MIT**.
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
 - GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
-- Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android.
+- Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
+  runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).

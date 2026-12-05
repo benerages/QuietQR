@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -44,9 +46,50 @@ function subresourceIntegrity(): Plugin {
   };
 }
 
+/**
+ * zxing-wasm würde die .wasm-Datei standardmässig von jsDelivr laden.
+ * Die Anwendung übergibt die Binärdaten zwar selbst (src/verify/), trotzdem
+ * soll die CDN-Adresse gar nicht erst im Bundle stehen. Ändert sich der Code
+ * der Bibliothek (Update), bricht der Build ab, damit das geprüft wird.
+ */
+function zxingWithoutCdn(): Plugin {
+  const cdnTemplate = /`https:\/\/fastly\.jsdelivr\.net\/npm\/zxing-wasm@[^`]*`/g;
+  return {
+    name: 'local:zxing-without-cdn',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]zxing-wasm[\\/]dist[\\/]es[\\/]share\.js$/.test(id)) return null;
+      let count = 0;
+      const result = code.replace(cdnTemplate, () => {
+        count++;
+        return '(() => { throw new Error("Externes Laden ist deaktiviert."); })()';
+      });
+      if (count !== 1) this.error('zxing-wasm: CDN-Verweis nicht wie erwartet gefunden – Plugin prüfen.');
+      return { code: result, map: null };
+    },
+  };
+}
+
+const require = createRequire(import.meta.url);
+
+/** SHA-384 der zxing-wasm-Binärdatei für fetch(..., { integrity }). */
+function zxingWasmIntegrity(): string {
+  const file = readFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm'));
+  return `sha384-${createHash('sha384').update(file).digest('base64')}`;
+}
+
+/** Security-Header aus der nginx-Konfiguration, damit «vite preview» (E2E) unter echter CSP läuft. */
+function productionHeaders(): Record<string, string> {
+  const conf = readFileSync(new URL('./nginx/security-headers.conf', import.meta.url), 'utf8');
+  return Object.fromEntries([...conf.matchAll(/^add_header (\S+) "([^"]+)" always;/gm)].map((m) => [m[1], m[2]]));
+}
+
 export default defineConfig({
   base: '/',
-  plugins: [subresourceIntegrity()],
+  plugins: [zxingWithoutCdn(), subresourceIntegrity()],
+  define: {
+    __ZXING_WASM_SRI__: JSON.stringify(zxingWasmIntegrity()),
+  },
   server: {
     // Entwicklungsserver nur lokal erreichbar.
     host: '127.0.0.1',
@@ -55,6 +98,7 @@ export default defineConfig({
   preview: {
     host: '127.0.0.1',
     strictPort: true,
+    headers: productionHeaders(),
   },
   build: {
     target: 'es2022',

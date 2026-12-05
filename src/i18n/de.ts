@@ -17,8 +17,6 @@ export const de = {
   'section.preview.heading': 'Vorschau',
   'section.export.heading': 'Export',
 
-  'status.underConstruction': 'Dieser Bereich wird in einer der nächsten Ausbaustufen ergänzt.',
-
   // Inhaltstypen
   'content.type': 'Inhaltstyp',
   'type.url': 'Webadresse (URL)',
@@ -162,6 +160,32 @@ export const de = {
     'Für ein Logo ist in diesem Code kein Platz, ohne die Lesbarkeit zu gefährden. Es wird nicht angezeigt.',
   'preview.logo.enlarged': 'Damit das Logo Platz hat, wurde der Code auf Version {version} vergrössert.',
   'preview.payload': 'Kodierter Inhalt',
+
+  // Export
+  'export.pngSize': 'PNG-Grösse',
+  'export.pngOption': 'ca. {px} × {px} Pixel',
+  'export.pngActual': 'Ergibt {px} × {px} Pixel ({ppm} Pixel pro Modul, für scharfe Kanten ganzzahlig).',
+  'export.png': 'PNG herunterladen',
+  'export.svg': 'SVG herunterladen',
+  'export.pdf': 'PDF herunterladen',
+  'export.vectorHelp': 'SVG und PDF sind Vektorgrafiken, beliebig skalierbar (Grundgrösse {mm} × {mm} mm).',
+  'export.unavailable': 'Der Export ist möglich, sobald ein gültiger QR-Code angezeigt wird.',
+  'export.busy': 'Export wird vorbereitet …',
+  'export.done': 'Datei «{file}» wurde erstellt.',
+  'export.failed': 'Der Export ist fehlgeschlagen.',
+  'verify.running': 'Rücklesetest läuft …',
+  'verify.ok': 'Rücklesetest bestanden: Der Code wurde gelesen und stimmt exakt mit dem Inhalt überein.',
+  'verify.notFound':
+    'Achtung: Der Code konnte beim Rücklesetest nicht gelesen werden. So exportiert, funktioniert er voraussichtlich nicht.',
+  'verify.mismatch': 'Achtung: Der zurückgelesene Inhalt weicht vom eingegebenen ab. Bitte nicht so verwenden.',
+  'verify.unavailable':
+    'Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Den Code vor Gebrauch mit einem Smartphone testen.',
+  'verify.suggestions': 'Vorschläge:',
+  'suggest.logo': 'Logo verkleinern oder entfernen.',
+  'suggest.contrast': 'Kontrast erhöhen: dunkle Module auf hellem Hintergrund.',
+  'suggest.ecc': 'Höhere Fehlerkorrektur wählen.',
+  'suggest.shape': 'Modulform «Eckig» und eckige Positionsmarker wählen.',
+  'suggest.content': 'Inhalt kürzen, damit der Code weniger Module braucht.',
   'preview.svgTitle': 'QR-Code',
 } as const;
 
