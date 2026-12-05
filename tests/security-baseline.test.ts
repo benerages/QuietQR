@@ -102,7 +102,7 @@ describe('weitere Security-Header', () => {
     }
   });
 
-  it('HSTS wird nicht im Container gesetzt (gehört in NPMplus)', () => {
+  it('HSTS wird nicht im Container gesetzt (gehört in den Reverse Proxy)', () => {
     expect(headers).not.toMatch(/^\s*add_header\s+Strict-Transport-Security/m);
   });
 });

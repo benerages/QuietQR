@@ -87,11 +87,12 @@ Lizenz: **MIT**.
   PDF-Generator mit Bögen→Bézier), Rücklesetest mit zxing-wasm 3.1.8 (`src/verify/`, Vergleich der Rohbytes),
   Export-Panel `src/ui/export-panel.ts`. 251 Unit-Tests, 9 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
   `vite preview` mit den nginx-Headern. 72 PDF-Varianten mit Poppler gerendert und mit zxing exakt zurückgelesen.
-- **Phase 5 – CI/Härtung: umgesetzt, wartet auf OK.** `.github/workflows/ci.yml` (Jobs check, e2e, image, publish),
+- **Phase 5 – CI/Härtung: erledigt.** `.github/workflows/ci.yml` (Jobs check, e2e, image, publish),
   `renovate.json`, Biome-Lint (`biome.json`, `npm run lint`), Base-Image-Digests gepinnt, CI-Regeltests in
   `tests/security-baseline.test.ts`. 257 Unit-Tests. Workflow mit zizmor (pedantic) ohne Befund; Image-Build erst in
   der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
-- Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
+- **Phase 6 – Dokumentation: umgesetzt, wartet auf OK.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
+  Restrisiken, Meldeweg über GitHub Private Vulnerability Reporting); Deployment-Checkliste in der README.
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
@@ -133,6 +134,9 @@ Lizenz: **MIT**.
 - CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
   keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
+
+- Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein
+  bestimmter Reverse Proxy (Entscheid Nutzer). Code-Kommentare und Oberfläche bleiben deutsch.
 
 ## Fallstricke
 - **Keine unsichtbaren Unicode-Zeichen im Quelltext** (Bidi, Zero-Width, C1): immer als `\uXXXX`

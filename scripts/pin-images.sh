@@ -2,7 +2,7 @@
 # Ersetzt in einem Dockerfile jede FROM-Zeile «image:tag@sha256:…» durch den
 # aktuellen Digest des Tags (normalerweise erledigt das Renovate).
 #
-# Aufruf (auf dem Docker-Host, Debian 13):
+# Aufruf (auf dem Docker-Host):
 #   ./scripts/pin-images.sh            # bearbeitet ./Dockerfile
 #   ./scripts/pin-images.sh pfad/zum/Dockerfile
 #
