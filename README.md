@@ -65,6 +65,8 @@ SBOM per platform is attached as a signed attestation.
 | `edge` | latest commit on `main` |
 | `sha-<commit>` | a specific commit |
 
+Release notes: [CHANGELOG.md](CHANGELOG.md).
+
 Verify the signature and take the digest from the verified result (requires `cosign` and `jq`):
 
 ```bash

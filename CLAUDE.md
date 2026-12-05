@@ -93,6 +93,10 @@ Lizenz: **MIT**.
   der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
 - **Phase 6 – Dokumentation: erledigt.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
   Restrisiken, Meldeweg über GitHub Private Vulnerability Reporting); Deployment-Checkliste in der README.
+- **Erster Publish (main, 05.12.2026): erfolgreich.** `ghcr.io/benerages/quietqr:edge`, Digest
+  `sha256:8cb1889ed7558aa7e1e84a25b79228b5c36bc4f1ef32ead5c8f5da2f5533240a`; Grype amd64/arm64 ohne Befund, SBOM
+  attestiert, cosign verify in der CI bestanden; Paket ist öffentlich (anonymer Pull geprüft).
+- **Release v0.1.0: vorbereitet** (`CHANGELOG.md`). Tag `v0.1.0` setzt der Nutzer nach dem Merge auf `main`.
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
@@ -142,6 +146,9 @@ Lizenz: **MIT**.
 - Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein
   bestimmter Reverse Proxy (Entscheid Nutzer). Code-Kommentare und Oberfläche bleiben deutsch.
 
+- Releases: Version in `package.json`/`package-lock.json` und `CHANGELOG.md` (englisch, Keep a Changelog) nachführen,
+  dann annotierten Tag `vX.Y.Z` auf `main`; die CI veröffentlicht `X.Y.Z`, `X.Y`, `latest`.
+
 ## Fallstricke
 - **Keine unsichtbaren Unicode-Zeichen im Quelltext** (Bidi, Zero-Width, C1): immer als `\uXXXX`
   schreiben. Ein Test (Trojan Source) prüft das.
@@ -152,8 +159,10 @@ Lizenz: **MIT**.
 ## Offene Punkte beim Nutzer
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
-- GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
-- Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden);
-  Branch-Schutz für `main` mit Pflicht-Checks.
+- Renovate-Onboarding-PR #1 (`renovate/configure`) schliessen; Konfiguration liegt in `renovate.json`.
+- Branch-Schutz für `main` mit Pflicht-Checks («Lint, Typecheck, Tests, Build, Audit», «E2E (Playwright)»,
+  «Image bauen und scannen»); Actions-Workflow-Rechte auf «Read repository contents».
+- Private Vulnerability Reporting aktivieren (Meldeweg in `SECURITY.md`).
+- Release-Tag `v0.1.0` setzen und GitHub-Release mit den Notizen aus `CHANGELOG.md` anlegen.
 - Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
   runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).
