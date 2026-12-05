@@ -43,6 +43,12 @@ FROM nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:5d8bb9437d74a600ec5db
 
 USER root
 
+# Sicherheitskorrekturen von Alpine einspielen: Das Upstream-Image wird nicht
+# bei jeder Alpine-Korrektur neu gebaut. apk prüft die Paketsignaturen.
+# Kompromiss: Das Image hängt damit auch vom Build-Zeitpunkt ab, nicht nur vom
+# gepinnten Digest (SBOM und Signatur halten den tatsächlichen Stand fest).
+RUN apk upgrade --no-cache
+
 # Mitgelieferte Beispielkonfiguration, Standardseiten und Entrypoint-Skripte
 # entfernen: Die Skripte würden zur Laufzeit Konfigurationsdateien
 # umschreiben wollen, was im read-only Container weder nötig noch erwünscht ist.

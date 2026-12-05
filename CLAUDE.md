@@ -91,7 +91,7 @@ Lizenz: **MIT**.
   `renovate.json`, Biome-Lint (`biome.json`, `npm run lint`), Base-Image-Digests gepinnt, CI-Regeltests in
   `tests/security-baseline.test.ts`. 257 Unit-Tests. Workflow mit zizmor (pedantic) ohne Befund; Image-Build erst in
   der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
-- **Phase 6 – Dokumentation: umgesetzt, wartet auf OK.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
+- **Phase 6 – Dokumentation: erledigt.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
   Restrisiken, Meldeweg über GitHub Private Vulnerability Reporting); Deployment-Checkliste in der README.
 
 ## Getroffene Entscheide
@@ -130,7 +130,8 @@ Lizenz: **MIT**.
 - Image: CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer), nur bei Push auf `main` (Tag
   `edge`) und Tags `v*.*.*` (`x.y.z`, `x.y`, `latest`); immer auch `sha-<commit>`. Reihenfolge: pushen → Grype je
   Plattform → Syft-SBOM je Plattform → `cosign sign` + `cosign attest` (keyless, Sigstore) → `cosign verify`.
-  Signatur heisst also «Scans bestanden». Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
+  Signatur heisst also «Scans bestanden». Runtime-Stage führt `apk upgrade --no-cache` aus, weil das Upstream-Image
+  nicht bei jeder Alpine-Korrektur neu gebaut wird (erster CI-Lauf: Grype-Befund «high» mit Korrektur). Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
 - CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
   keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.

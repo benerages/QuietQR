@@ -140,6 +140,18 @@ jobs:
           only-fixed: true
           output-format: sarif
 
+      - name: Befunde anzeigen
+        if: ${{ !cancelled() && steps.grype.outputs.sarif != '' }}
+        env:
+          SARIF: ${{ steps.grype.outputs.sarif }}
+        run: |
+          {
+            echo "### Grype-Befunde (ab high, mit Korrektur)"
+            echo '```'
+            jq -r '.runs[].results[] | "\(.ruleId)\t\(.message.text)"' "$SARIF" | sort -u | head -100
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Scan-Ergebnis hochladen
         if: ${{ !cancelled() && steps.grype.outputs.sarif != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
