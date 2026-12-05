@@ -78,7 +78,11 @@ Lizenz: **MIT**.
   Test geprüft), acht Inhaltstypen (`src/content/`), SVG-Rendering mit Formen (`src/render/`),
   Oberfläche (`src/ui/`). 87 Tests. Manuell geprüft: 153 Codes mit zbar exakt zurückgelesen;
   Browser-Test unter echter CSP ohne Fehler, Trusted Types blockiert `innerHTML`.
-- **Phase 3 – Logo-Einbettung: als Nächstes.**
+- **Phase 3 – Logo-Einbettung: umgesetzt, wartet auf OK.** Header-Prüfung per Magic Bytes (`src/logo/inspect.ts`),
+  Dekodieren/Neu-Rendern als PNG (`src/logo/load.ts`), Codewort-Zuordnung (`src/qr/codewords.ts`, bitgenau gegen
+  qrcodegen getestet), Platzierung nach Fehlerkorrektur-Budget (`src/render/logo-layout.ts`, `encode-design.ts`),
+  Oberfläche `src/ui/logo-form.ts`. 196 Tests. Browser-Test unter echter CSP: PNG/JPEG/WebP ok, SVG/Bomben/defekte
+  Dateien abgelehnt, alle Varianten mit zbar zurückgelesen.
 - Phase 4 – Export (PNG/SVG/PDF) und Rücklese-Prüfung mit zxing-wasm, Playwright-E2E
 - Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
 - Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
@@ -90,6 +94,13 @@ Lizenz: **MIT**.
 - Nayuki-Datei unverändert bis auf `// @ts-nocheck`-Kopfzeile und `export { qrcodegen };` am Ende.
 - vCard 3.0; SMS als `sms:<nr>?body=` (RFC 5724); WLAN: WPA2 und Mischbetrieb → `T:WPA`, nur WPA3 → `T:SAE`;
   `H:true` nur bei verstecktem Netz; keine ECI-Segmente.
+- Logo: Module unter dem Logo werden **ausgespart** (nicht überdeckt); Aussparung zentriert, ungerade Modulzahl,
+  nur im Bereich [9, size−9) (nie Positionsmarker/Format/Timing). Grösse begrenzt durch **Budget**: je Block höchstens
+  50 % der korrigierbaren Codewörter (`LOGO_DAMAGE_BUDGET`, Worst Case). Die Faustregel «20–25 % Fläche» sprengt bei
+  manchen Versionen (13, 15, 18) die Kapazität → effektiv meist 4–13 %. Code wächst bei Bedarf (Mindestversion; bis
+  +2 Versionen, wenn das Logo dadurch ≥ 25 % grösser wird). Mit Logo immer ECC H.
+- Logo-Normalisierung auf max. 1024 px (längste Seite), Ausgabe immer neues PNG als data:-URL; CSP `img-src 'self' data:`.
+- Logo-Hintergrund: «keiner» / «weisse Fläche» / «weisse Fläche mit Rand» (gerundet, mehr Abstand) – fest weiss.
 - zxing-wasm lädt die `.wasm` standardmässig von jsDelivr → zwingend selbst ausliefern (locateFile/Override).
 - Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
   Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.

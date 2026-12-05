@@ -13,6 +13,7 @@ export const de = {
 
   'section.content.heading': 'Inhalt',
   'section.design.heading': 'Gestaltung',
+  'section.logo.heading': 'Logo',
   'section.preview.heading': 'Vorschau',
   'section.export.heading': 'Export',
 
@@ -125,11 +126,41 @@ export const de = {
   'contrast.tooLow': 'Kontrast {ratio}:1 – zu gering. Der Code wird voraussichtlich nicht zuverlässig erkannt.',
   'contrast.inverted': 'Helle Module auf dunklem Grund (invertiert) werden von vielen Scannern nicht erkannt.',
 
+  // Logo
+  'logo.file': 'Bilddatei',
+  'logo.help':
+    'PNG, JPEG oder WebP, höchstens {maxMb} MB und {maxPx} × {maxPx} Pixel. SVG wird aus Sicherheitsgründen nicht unterstützt. Das Bild wird nur in deinem Browser verarbeitet und ohne Metadaten neu gespeichert.',
+  'logo.loading': 'Bild wird geprüft …',
+  'logo.loaded': 'Logo geladen ({width} × {height} Pixel, Metadaten entfernt).',
+  'logo.remove': 'Logo entfernen',
+  'logo.removed': 'Logo entfernt.',
+  'logo.size': 'Grösse (Anteil an der Codefläche)',
+  'logo.sizeValue': '{percent} %',
+  'logo.sizeHelp':
+    'Obergrenze. Das Logo wird automatisch verkleinert, falls sonst zu wenig Reserve für die Fehlerkorrektur bliebe.',
+  'logo.plate': 'Hintergrund des Logos',
+  'option.plate.none': 'Keiner (nur Module aussparen)',
+  'option.plate.background': 'Weisse Fläche',
+  'option.plate.border': 'Weisse Fläche mit Rand',
+  'logo.eccNote': 'Mit Logo wird automatisch Fehlerkorrektur H verwendet.',
+  'error.logo.empty': 'Die Datei ist leer.',
+  'error.logo.tooLarge': 'Die Datei ist grösser als {maxMb} MB.',
+  'error.logo.svg': 'SVG-Dateien werden aus Sicherheitsgründen nicht unterstützt. Bitte als PNG exportieren.',
+  'error.logo.unsupported': 'Nicht unterstütztes Format. Erlaubt sind PNG, JPEG und WebP.',
+  'error.logo.invalid': 'Die Datei ist beschädigt oder kein gültiges Bild.',
+  'error.logo.dimensions': 'Das Bild ist zu gross (höchstens {maxPx} × {maxPx} Pixel).',
+  'error.logo.decode': 'Das Bild konnte nicht gelesen werden.',
+
   // Vorschau
   'preview.empty': 'Fülle die Angaben unter «Inhalt» aus, um den QR-Code zu erzeugen.',
   'preview.invalid': 'Bitte die markierten Eingaben unter «Inhalt» prüfen.',
   'preview.info': 'Version {version} · {size} × {size} Module · Fehlerkorrektur {ecc}',
   'preview.eccBoosted': 'Die Fehlerkorrektur wurde automatisch auf {ecc} erhöht, ohne dass der Code grösser wird.',
+  'preview.logo.reduced':
+    'Das Logo wurde auf {percent} % der Codefläche verkleinert, damit genügend Reserve für die Fehlerkorrektur bleibt.',
+  'preview.logo.noSpace':
+    'Für ein Logo ist in diesem Code kein Platz, ohne die Lesbarkeit zu gefährden. Es wird nicht angezeigt.',
+  'preview.logo.enlarged': 'Damit das Logo Platz hat, wurde der Code auf Version {version} vergrössert.',
   'preview.payload': 'Kodierter Inhalt',
   'preview.svgTitle': 'QR-Code',
 } as const;

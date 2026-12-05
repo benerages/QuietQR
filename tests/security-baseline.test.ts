@@ -48,6 +48,17 @@ describe('Content-Security-Policy', () => {
     expect(csp.get('require-trusted-types-for')).toEqual(["'script'"]);
   });
 
+  it('erlaubt Bilder nur von self und als data:-URL (Logo), nicht blob:', () => {
+    expect(csp.get('img-src')).toEqual(["'self'", 'data:']);
+    expect(cspLine?.[1]).not.toContain('blob:');
+  });
+
+  it('data: ist nur für Bilder erlaubt', () => {
+    for (const [name, values] of csp) {
+      if (name !== 'img-src') expect(values, name).not.toContain('data:');
+    }
+  });
+
   it('erlaubt keine fremden Hosts oder Wildcards', () => {
     for (const [name, values] of csp) {
       for (const value of values) {

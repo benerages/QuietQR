@@ -1,15 +1,19 @@
 import type { ContentResult } from '../content/index.ts';
 import { t } from '../i18n/index.ts';
-import type { EncodeResult } from '../qr/encode.ts';
+import type { EccLevel, EncodeResult } from '../qr/encode.ts';
 import type { Design } from '../render/design.ts';
 import { createSvgElement } from '../render/svg-dom.ts';
-import { buildSvgModel } from '../render/svg-model.ts';
+import { buildSvgModel, type LogoImage } from '../render/svg-model.ts';
 import { el, replaceChildren } from './dom.ts';
 
 export interface PreviewInput {
   readonly content: ContentResult;
   readonly qr: EncodeResult | null;
   readonly design: Readonly<Design>;
+  readonly logo: LogoImage | null;
+  /** Fehlerkorrektur nach Logo-Regel (mit Logo immer H). */
+  readonly requestedEcc: EccLevel;
+  readonly enlargedForLogo: boolean;
   /** true, solange noch kein Feld ausgefüllt wurde. */
   readonly pristine: boolean;
 }
@@ -42,7 +46,7 @@ export class Preview {
     ]);
   }
 
-  update({ content, qr, design, pristine }: PreviewInput): void {
+  update({ content, qr, design, logo, requestedEcc, enlargedForLogo, pristine }: PreviewInput): void {
     if (!content.ok || qr === null) {
       this.showEmpty(pristine ? t('preview.empty') : t('preview.invalid'));
       return;
@@ -50,7 +54,7 @@ export class Preview {
     if (!qr.ok) {
       const message =
         qr.reason === 'too-long'
-          ? t('error.qr.tooLong', { bytes: qr.bytes, max: qr.maxBytes, ecc: design.ecc })
+          ? t('error.qr.tooLong', { bytes: qr.bytes, max: qr.maxBytes, ecc: requestedEcc })
           : qr.reason === 'empty'
             ? t('preview.empty')
             : t('error.qr.invalidText');
@@ -59,7 +63,7 @@ export class Preview {
     }
 
     const { matrix } = qr;
-    const model = buildSvgModel(matrix, design);
+    const model = buildSvgModel(matrix, design, logo);
     replaceChildren(this.frame, [createSvgElement(model, t('preview.svgTitle'))]);
     this.frame.classList.remove('empty');
     this.status.textContent = '';
@@ -67,7 +71,14 @@ export class Preview {
     this.info.textContent = t('preview.info', { version: matrix.version, size: matrix.size, ecc: matrix.ecc });
 
     const notes = content.warnings.map((w) => t(w.key, w.params));
-    if (matrix.ecc !== design.ecc) notes.unshift(t('preview.eccBoosted', { ecc: matrix.ecc }));
+    if (matrix.ecc !== requestedEcc) notes.unshift(t('preview.eccBoosted', { ecc: matrix.ecc }));
+    if (logo !== null) {
+      if (model.logo === null) notes.unshift(t('preview.logo.noSpace'));
+      else if (model.logo.reduced) {
+        notes.unshift(t('preview.logo.reduced', { percent: Math.round(model.logo.areaPercent) }));
+      }
+      if (enlargedForLogo) notes.unshift(t('preview.logo.enlarged', { version: matrix.version }));
+    }
     replaceChildren(
       this.notes,
       notes.map((text) => el('li', { className: 'note warning', text })),

@@ -63,8 +63,9 @@ export function isWellFormed(text: string): boolean {
  * - boostEcl: Passt der Inhalt ohne grössere Version auch mit höherer
  *   Fehlerkorrektur, wird diese verwendet (nur Gewinn an Robustheit).
  * - Die Maske wird nach Spezifikation automatisch gewählt.
+ * - minVersion erzwingt eine Mindestgrösse (z. B. damit ein Logo Platz hat).
  */
-export function encodeQr(payload: string, ecc: EccLevel): EncodeResult {
+export function encodeQr(payload: string, ecc: EccLevel, minVersion = 1): EncodeResult {
   if (payload.length === 0) return { ok: false, reason: 'empty' };
   if (!isWellFormed(payload)) return { ok: false, reason: 'invalid-text' };
 
@@ -74,7 +75,8 @@ export function encodeQr(payload: string, ecc: EccLevel): EncodeResult {
   let code: qrcodegen.QrCode;
   try {
     const segments = qrcodegen.QrSegment.makeSegments(payload);
-    code = qrcodegen.QrCode.encodeSegments(segments, eccMap[ecc], 1, 40, -1, true);
+    const min = Number.isInteger(minVersion) ? Math.min(40, Math.max(1, minVersion)) : 1;
+    code = qrcodegen.QrCode.encodeSegments(segments, eccMap[ecc], min, 40, -1, true);
   } catch (error: unknown) {
     if (error instanceof RangeError && error.message === 'Data too long') {
       return { ok: false, reason: 'too-long', bytes, maxBytes };

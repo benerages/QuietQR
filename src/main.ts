@@ -1,10 +1,11 @@
 import './styles.css';
 import { contentTypes } from './content/index.ts';
 import { defaultLocale, getLocale, setLocale, t } from './i18n/index.ts';
-import { encodeQr } from './qr/encode.ts';
+import { encodeForDesign } from './render/encode-design.ts';
 import { ContentForm } from './ui/content-form.ts';
 import { DesignForm } from './ui/design-form.ts';
 import { replaceChildren } from './ui/dom.ts';
+import { LogoForm } from './ui/logo-form.ts';
 import { Preview } from './ui/preview.ts';
 import { buildShell } from './ui/shell.ts';
 import { Store, type AppState } from './ui/state.ts';
@@ -27,18 +28,35 @@ function start(): void {
   const store = new Store();
   const contentForm = new ContentForm(store);
   const designForm = new DesignForm(store);
+  const logoForm = new LogoForm(store);
   const preview = new Preview();
 
   const render = (state: Readonly<AppState>): void => {
     const content = contentTypes[state.typeId].encode(state.values[state.typeId]);
-    const qr = content.ok ? encodeQr(content.payload, state.design.ecc) : null;
+    const { logo, design } = state;
+    const logoAspect = logo === null ? null : logo.width / logo.height;
+    const encoded = content.ok ? encodeForDesign(content.payload, design, logoAspect) : null;
     contentForm.update(state, content);
-    designForm.update(state.design);
-    preview.update({ content, qr, design: state.design, pristine: isPristine(state) });
+    designForm.update(design, logo !== null);
+    logoForm.update(design, logo);
+    preview.update({
+      content,
+      qr: encoded?.qr ?? null,
+      design,
+      logo,
+      requestedEcc: encoded?.requestedEcc ?? design.ecc,
+      enlargedForLogo: encoded?.enlargedForLogo ?? false,
+      pristine: isPristine(state),
+    });
   };
 
   replaceChildren(root, [
-    buildShell({ content: contentForm.element, design: designForm.element, preview: preview.element }),
+    buildShell({
+      content: contentForm.element,
+      design: designForm.element,
+      logo: logoForm.element,
+      preview: preview.element,
+    }),
   ]);
   store.subscribe(render);
   render(store.current);

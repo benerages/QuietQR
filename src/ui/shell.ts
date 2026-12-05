@@ -4,6 +4,7 @@ import { el } from './dom.ts';
 export interface ShellParts {
   readonly content: HTMLElement;
   readonly design: HTMLElement;
+  readonly logo: HTMLElement;
   readonly preview: HTMLElement;
 }
 
@@ -24,6 +25,7 @@ export function buildShell(parts: ShellParts): HTMLElement {
     el('div', { className: 'column column-input' }, [
       section('content', 'section.content.heading', parts.content),
       section('design', 'section.design.heading', parts.design),
+      section('logo', 'section.logo.heading', parts.logo),
     ]),
     el('div', { className: 'column column-output' }, [
       section('preview', 'section.preview.heading', parts.preview),

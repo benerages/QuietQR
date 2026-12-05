@@ -184,7 +184,8 @@ a {
 
 .fields,
 .content-form,
-.design-form {
+.design-form,
+.logo-form {
   display: grid;
   gap: var(--space-3);
 }
@@ -283,6 +284,39 @@ textarea[aria-invalid='true'] {
 .input-row input {
   flex: 1;
   min-width: 0;
+}
+
+input[type='file'] {
+  font: inherit;
+  min-height: 2.5rem;
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.range-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.range-row output {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-grid[hidden],
+button[hidden] {
+  display: none;
+}
+
+select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 button {

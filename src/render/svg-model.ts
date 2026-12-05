@@ -1,6 +1,29 @@
 import type { QrMatrix } from '../qr/encode.ts';
 import { isHexColor } from './color.ts';
 import { clampQuietZone, type Design, type FinderShape, type ModuleShape } from './design.ts';
+import { fitLogo, inBox, logoInset, placeLogo, type LogoPlacement, type LogoPlate, type ModuleRect } from './logo-layout.ts';
+
+/**
+ * Bereits normalisiertes Logo: ein von der Anwendung selbst neu gerendertes PNG
+ * (siehe src/logo/). Fremdes Markup oder externe Verweise gelangen nie hierher.
+ */
+export interface LogoImage {
+  /** data:image/png;base64,… */
+  readonly dataUrl: string;
+  /** Pixelmasse des normalisierten PNG. */
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface SvgLogo {
+  /** Tatsächlich ausgesparte Fläche in Prozent der Symbolfläche. */
+  readonly areaPercent: number;
+  /** true, wenn das Logo wegen der Fehlerkorrektur verkleinert wurde. */
+  readonly reduced: boolean;
+  /** Weisse Fläche hinter dem Logo (null = keine). */
+  readonly plate: (ModuleRect & { readonly radius: number }) | null;
+  readonly image: ModuleRect & { readonly href: string };
+}
 
 /**
  * Reines Datenmodell der Grafik in Moduleinheiten (1 Modul = 1 Einheit).
@@ -17,12 +40,23 @@ export interface SvgModel {
   /** Positionsmarker (fill-rule evenodd für die Ringe). */
   readonly findersPath: string;
   readonly crisp: boolean;
+  readonly logo: SvgLogo | null;
+}
+
+/** Weiss nach Vorgabe; bewusst fest, unabhängig von der Hintergrundfarbe. */
+export const LOGO_PLATE_COLOR = '#ffffff';
+
+const pngDataUrl = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Nur selbst erzeugte PNG-Data-URLs sind zulässig (Verteidigung in der Tiefe). */
+export function isPngDataUrl(value: string): boolean {
+  return pngDataUrl.test(value);
 }
 
 const FINDER = 7;
 
 /** Zahlen kompakt und ohne Exponentialschreibweise formatieren. */
-function n(value: number): string {
+export function n(value: number): string {
   const rounded = Math.round(value * 1000) / 1000;
   return Object.is(rounded, -0) ? '0' : String(rounded);
 }
@@ -63,17 +97,20 @@ function finderPath(x: number, y: number, shape: FinderShape): string {
   }
 }
 
-function squareModules(matrix: QrMatrix, offset: number): string {
+/** Dunkles Datenmodul, das gezeichnet wird (kein Positionsmarker, nicht ausgespart). */
+type Visible = (x: number, y: number) => boolean;
+
+function squareModules(matrix: QrMatrix, offset: number, visible: Visible): string {
   const parts: string[] = [];
   for (let y = 0; y < matrix.size; y++) {
     let x = 0;
     while (x < matrix.size) {
-      if (!matrix.isDark(x, y) || isFinderModule(matrix.size, x, y)) {
+      if (!visible(x, y)) {
         x++;
         continue;
       }
       const start = x;
-      while (x < matrix.size && matrix.isDark(x, y) && !isFinderModule(matrix.size, x, y)) x++;
+      while (x < matrix.size && visible(x, y)) x++;
       parts.push(rect(start + offset, y + offset, x - start, 1));
     }
   }
@@ -81,10 +118,9 @@ function squareModules(matrix: QrMatrix, offset: number): string {
 }
 
 /** Ecken nur dort runden, wo beide angrenzenden Seiten frei sind (verbundener Look). */
-function roundedModule(matrix: QrMatrix, x: number, y: number, offset: number): string {
+function roundedModule(x: number, y: number, offset: number, visible: Visible): string {
   const r = 0.5;
-  const dark = (dx: number, dy: number): boolean =>
-    matrix.isDark(x + dx, y + dy) && !isFinderModule(matrix.size, x + dx, y + dy);
+  const dark = (dx: number, dy: number): boolean => visible(x + dx, y + dy);
   const up = dark(0, -1);
   const down = dark(0, 1);
   const left = dark(-1, 0);
@@ -107,33 +143,61 @@ function roundedModule(matrix: QrMatrix, x: number, y: number, offset: number): 
   return `${d}Z`;
 }
 
-function shapedModules(matrix: QrMatrix, offset: number, shape: Exclude<ModuleShape, 'square'>): string {
+function shapedModules(
+  matrix: QrMatrix,
+  offset: number,
+  shape: Exclude<ModuleShape, 'square'>,
+  visible: Visible,
+): string {
   const parts: string[] = [];
   for (let y = 0; y < matrix.size; y++) {
     for (let x = 0; x < matrix.size; x++) {
-      if (!matrix.isDark(x, y) || isFinderModule(matrix.size, x, y)) continue;
+      if (!visible(x, y)) continue;
       parts.push(
-        shape === 'dots'
-          ? circle(x + offset + 0.5, y + offset + 0.5, 0.45)
-          : roundedModule(matrix, x, y, offset),
+        shape === 'dots' ? circle(x + offset + 0.5, y + offset + 0.5, 0.45) : roundedModule(x, y, offset, visible),
       );
     }
   }
   return parts.join('');
 }
 
-export function buildSvgModel(matrix: QrMatrix, design: Design): SvgModel {
+function shift(rect: ModuleRect, offset: number): ModuleRect {
+  return { x: rect.x + offset, y: rect.y + offset, width: rect.width, height: rect.height };
+}
+
+function buildLogo(placement: LogoPlacement, logo: LogoImage, plateKind: LogoPlate, offset: number): SvgLogo {
+  const { box } = placement;
+  const aspect = logo.width / logo.height;
+  const image = shift(fitLogo(box, aspect, logoInset(plateKind)), offset);
+  const plate = plateKind === 'none' ? null : { ...shift(box, offset), radius: plateKind === 'border' ? 1 : 0 };
+  return {
+    areaPercent: placement.areaPercent,
+    reduced: placement.reduced,
+    plate,
+    image: { ...image, href: logo.dataUrl },
+  };
+}
+
+export function buildSvgModel(matrix: QrMatrix, design: Design, logo: LogoImage | null = null): SvgModel {
   if (!isHexColor(design.foreground) || !isHexColor(design.background)) {
     throw new Error('Ungültige Farbe.');
+  }
+  if (logo !== null && (!isPngDataUrl(logo.dataUrl) || !(logo.width > 0 && logo.height > 0))) {
+    throw new Error('Ungültiges Logo.');
   }
   const quiet = clampQuietZone(design.quietZone);
   const size = matrix.size + 2 * quiet;
   const far = matrix.size - FINDER + quiet;
 
+  const placement =
+    logo === null ? null : placeLogo(matrix.version, matrix.ecc, design.logoArea, logo.width / logo.height);
+  const box = placement?.box ?? null;
+  const visible: Visible = (x, y) => matrix.isDark(x, y) && !isFinderModule(matrix.size, x, y) && !inBox(box, x, y);
+
   const modulesPath =
     design.moduleShape === 'square'
-      ? squareModules(matrix, quiet)
-      : shapedModules(matrix, quiet, design.moduleShape);
+      ? squareModules(matrix, quiet, visible)
+      : shapedModules(matrix, quiet, design.moduleShape, visible);
 
   const findersPath =
     finderPath(quiet, quiet, design.finderShape) +
@@ -147,5 +211,6 @@ export function buildSvgModel(matrix: QrMatrix, design: Design): SvgModel {
     modulesPath,
     findersPath,
     crisp: design.moduleShape === 'square' && design.finderShape === 'square',
+    logo: placement !== null && logo !== null ? buildLogo(placement, logo, design.logoPlate, quiet) : null,
   };
 }

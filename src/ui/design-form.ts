@@ -11,7 +11,7 @@ import {
   type FinderShape,
   type ModuleShape,
 } from '../render/design.ts';
-import { el, replaceChildren } from './dom.ts';
+import { el, replaceChildren, setAttributes } from './dom.ts';
 import type { Store } from './state.ts';
 
 function field(id: string, labelKey: MessageKey, control: HTMLElement, help?: HTMLElement): HTMLElement {
@@ -45,6 +45,8 @@ function selectOf<T extends string>(
 export class DesignForm {
   readonly element: HTMLElement;
   private readonly contrastStatus: HTMLElement;
+  private readonly eccSelect: HTMLSelectElement;
+  private readonly eccNote: HTMLElement;
 
   constructor(store: Store) {
     const design = store.current.design;
@@ -78,6 +80,15 @@ export class DesignForm {
 
     this.contrastStatus = el('div', { className: 'contrast-status', attrs: { role: 'status' } });
 
+    this.eccSelect = selectOf<EccLevel>('design-ecc', eccLevels, (v) => `option.ecc.${v}`, design.ecc, (v) =>
+      store.setDesign({ ecc: v }),
+    );
+    this.eccNote = el('p', {
+      className: 'field-help',
+      text: t('logo.eccNote'),
+      attrs: { id: 'design-ecc-note', hidden: true },
+    });
+
     this.element = el('div', { className: 'design-form' }, [
       el('div', { className: 'field-grid' }, [
         field('design-fg', 'design.foreground', colorInput('design-fg', design.foreground, 'foreground')),
@@ -99,13 +110,7 @@ export class DesignForm {
             store.setDesign({ finderShape: v }),
           ),
         ),
-        field(
-          'design-ecc',
-          'design.ecc',
-          selectOf<EccLevel>('design-ecc', eccLevels, (v) => `option.ecc.${v}`, design.ecc, (v) =>
-            store.setDesign({ ecc: v }),
-          ),
-        ),
+        field('design-ecc', 'design.ecc', this.eccSelect, this.eccNote),
         field(
           'design-quiet-zone',
           'design.quietZone',
@@ -116,7 +121,13 @@ export class DesignForm {
     ]);
   }
 
-  update(design: Readonly<Design>): void {
+  update(design: Readonly<Design>, hasLogo: boolean): void {
+    // Mit Logo gilt immer H; die eigene Wahl bleibt erhalten und gilt wieder ohne Logo.
+    this.eccSelect.disabled = hasLogo;
+    this.eccSelect.value = hasLogo ? 'H' : design.ecc;
+    this.eccNote.hidden = !hasLogo;
+    setAttributes(this.eccSelect, { 'aria-describedby': hasLogo ? 'design-ecc-note' : undefined });
+
     const check = checkContrast(design.foreground, design.background);
     replaceChildren(
       this.contrastStatus,
