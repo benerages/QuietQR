@@ -1,7 +1,15 @@
 import { t, type MessageKey } from '../i18n/index.ts';
 import { downloadBlob } from '../export/download.ts';
 import { exportFilename, type ExportFormat } from '../export/filename.ts';
-import { buildPdf, PDF_PAGE_MM } from '../export/pdf.ts';
+import { buildPdf } from '../export/pdf.ts';
+import {
+  DEFAULT_PRINT_MM,
+  isPrintSize,
+  MIN_MODULE_MM,
+  moduleSizeMm,
+  printSizesMm,
+  type PrintSizeMm,
+} from '../export/print-size.ts';
 import {
   bitmapToPdfImage,
   canvasPixels,
@@ -41,11 +49,15 @@ export class ExportPanel {
   private readonly exportStatus: HTMLElement;
   private readonly pngSize: HTMLSelectElement;
   private readonly pngActual: HTMLElement;
+  private readonly printSize: HTMLSelectElement;
+  private readonly printInfo: HTMLElement;
   private readonly buttons: HTMLButtonElement[];
   private input: ExportInput | null = null;
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private check: Promise<ReadbackResult> | null = null;
+  /** Ergebnis der Prüfung für den aktuellen Stand; Export nur bei «ok». */
+  private result: ReadbackResult | null = null;
   private busy = false;
 
   constructor() {
@@ -62,6 +74,15 @@ export class ExportPanel {
     this.pngActual = el('p', { className: 'field-help', attrs: { id: 'export-png-actual' } });
     this.pngSize.addEventListener('change', () => this.updatePngActual());
 
+    this.printSize = el(
+      'select',
+      { attrs: { id: 'export-print-size', name: 'export-print-size', 'aria-describedby': 'export-print-info' } },
+      printSizesMm.map((mm) => el('option', { text: t('export.printOption', { mm }), attrs: { value: String(mm) } })),
+    );
+    this.printSize.value = String(DEFAULT_PRINT_MM);
+    this.printInfo = el('p', { className: 'field-help', attrs: { id: 'export-print-info' } });
+    this.printSize.addEventListener('change', () => this.updatePrintInfo());
+
     const button = (format: ExportFormat, key: MessageKey): HTMLButtonElement => {
       const b = el('button', { className: 'primary', text: t(key), attrs: { type: 'button', id: `export-${format}` } });
       b.addEventListener('click', () => void this.export(format));
@@ -72,13 +93,20 @@ export class ExportPanel {
     this.element = el('div', { className: 'export-panel' }, [
       this.verifyStatus,
       this.verifyAlert,
-      el('div', { className: 'field' }, [
-        el('label', { text: t('export.pngSize'), attrs: { for: 'export-png-size' } }),
-        this.pngSize,
-        this.pngActual,
+      el('div', { className: 'field-grid' }, [
+        el('div', { className: 'field' }, [
+          el('label', { text: t('export.pngSize'), attrs: { for: 'export-png-size' } }),
+          this.pngSize,
+          this.pngActual,
+        ]),
+        el('div', { className: 'field' }, [
+          el('label', { text: t('export.printSize'), attrs: { for: 'export-print-size' } }),
+          this.printSize,
+          this.printInfo,
+        ]),
       ]),
       el('div', { className: 'button-row' }, this.buttons),
-      el('p', { className: 'field-help', text: t('export.vectorHelp', { mm: PDF_PAGE_MM }) }),
+      el('p', { className: 'field-help', text: t('export.vectorHelp') }),
       this.exportStatus,
     ]);
   }
@@ -88,10 +116,13 @@ export class ExportPanel {
     this.input = input;
     this.updateButtons();
     this.updatePngActual();
+    this.updatePrintInfo();
     if (!changed) return;
 
     this.generation++;
     this.check = null;
+    this.result = null;
+    this.updateButtons();
     clearTimeout(this.timer);
     this.exportStatus.textContent = '';
     if (input.model === null) {
@@ -106,7 +137,8 @@ export class ExportPanel {
   }
 
   private updateButtons(): void {
-    const disabled = this.busy || this.input?.model == null;
+    // Gesperrt, solange kein Code vorliegt oder der Rücklesetest nicht bestanden ist.
+    const disabled = this.busy || this.input?.model == null || this.result?.status !== 'ok';
     for (const b of this.buttons) b.disabled = disabled;
   }
 
@@ -118,6 +150,26 @@ export class ExportPanel {
     }
     const ppm = pixelsPerModule(model.size, Number(this.pngSize.value));
     this.pngActual.textContent = t('export.pngActual', { px: ppm * model.size, ppm });
+  }
+
+  private selectedPrintSize(): PrintSizeMm {
+    const value = Number(this.printSize.value);
+    return isPrintSize(value) ? value : DEFAULT_PRINT_MM;
+  }
+
+  private updatePrintInfo(): void {
+    const model = this.input?.model;
+    if (!model) {
+      this.printInfo.textContent = '';
+      this.printInfo.className = 'field-help';
+      return;
+    }
+    const module = moduleSizeMm(this.selectedPrintSize(), model.size);
+    const small = module < MIN_MODULE_MM;
+    this.printInfo.textContent = small
+      ? `${t('export.printModule', { module: module.toFixed(2) })} ${t('export.printSmall', { min: MIN_MODULE_MM })}`
+      : t('export.printModule', { module: module.toFixed(2) });
+    this.printInfo.className = small ? 'field-help note warning' : 'field-help';
   }
 
   /** Startet (oder liefert) die Prüfung für den aktuellen Stand. */
@@ -159,6 +211,8 @@ export class ExportPanel {
   private showResult(result: ReadbackResult): void {
     const input = this.input;
     if (input === null) return;
+    this.result = result;
+    this.updateButtons();
     if (result.status === 'ok') {
       this.showAlert(null, input);
       this.verifyStatus.textContent = t('verify.ok');
@@ -178,7 +232,10 @@ export class ExportPanel {
       this.verifyAlert.hidden = true;
       return;
     }
-    const children: Node[] = [el('p', { className: 'verify-title', text: t(key) })];
+    const children: Node[] = [
+      el('p', { className: 'verify-title', text: t(key) }),
+      el('p', { text: t('verify.blocked') }),
+    ];
     if (key !== 'verify.unavailable') {
       children.push(
         el('p', { text: t('verify.suggestions') }),
@@ -211,6 +268,12 @@ export class ExportPanel {
         const bitmap = input.logo ? await logoBitmap(input.logo) : null;
         const canvas = renderCanvas(model, ppm, bitmap);
         result = await this.verify(input, ppm, canvas);
+        if (result.status !== 'ok') {
+          canvas.width = 0;
+          canvas.height = 0;
+          this.block(result, generation);
+          return;
+        }
         blob = await canvasToBlob(canvas, 'image/png');
         canvas.width = 0;
         canvas.height = 0;
@@ -218,16 +281,25 @@ export class ExportPanel {
       } else {
         // SVG und PDF entstehen aus demselben Modell wie die geprüfte Rastergrafik.
         result = await this.currentCheck();
+        if (result.status !== 'ok') {
+          this.block(result, generation);
+          return;
+        }
+        const sizeMm = this.selectedPrintSize();
         if (format === 'svg') {
-          blob = new Blob([svgString(model, input.title)], { type: 'image/svg+xml' });
+          blob = new Blob([svgString(model, input.title, sizeMm)], { type: 'image/svg+xml' });
         } else {
           const image = input.logo ? bitmapToPdfImage(await logoBitmap(input.logo)) : null;
-          blob = new Blob([(await buildPdf(model, image)) as BlobPart], { type: 'application/pdf' });
+          blob = new Blob([(await buildPdf(model, image, sizeMm)) as BlobPart], { type: 'application/pdf' });
         }
-        filename = exportFilename(input.typeId, format);
+        filename = exportFilename(input.typeId, format, sizeMm);
       }
-      if (generation === this.generation) this.showResult(result);
-      // Bewusst kein Blockieren: Die Warnung ist sichtbar, die Entscheidung liegt beim Nutzer.
+      // Inzwischen geändert? Dann nicht den alten Stand herunterladen.
+      if (generation !== this.generation) {
+        this.exportStatus.textContent = '';
+        return;
+      }
+      this.showResult(result);
       downloadBlob(blob, filename);
       this.exportStatus.textContent = t('export.done', { file: filename });
     } catch {
@@ -236,5 +308,11 @@ export class ExportPanel {
       this.busy = false;
       this.updateButtons();
     }
+  }
+
+  /** Rücklesetest nicht bestanden: keine Datei, deutliche Meldung. */
+  private block(result: ReadbackResult, generation: number): void {
+    if (generation === this.generation) this.showResult(result);
+    this.exportStatus.textContent = t('export.blocked');
   }
 }

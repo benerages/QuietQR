@@ -82,19 +82,24 @@ test('URL: PNG, SVG und PDF werden exportiert und sind lesbar', async ({ page })
     expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
   }
 
+  await page.selectOption('#export-print-size', '30');
+  await expect(page.locator('#export-print-info')).toContainText('ein Modul misst');
   const svg = await downloadBytes(page, '#export-svg');
-  expect(svg.name).toBe('quietqr-url.svg');
+  expect(svg.name).toBe('quietqr-url-30mm.svg');
+  expect(Buffer.from(svg.bytes).toString('utf8')).toContain('width="30mm" height="30mm"');
   expect(Buffer.from(svg.bytes).toString('utf8')).not.toContain('<script');
   expect(await decodeSvg(page, svg.bytes)).toEqual(utf8(url));
 
+  await page.selectOption('#export-print-size', '100');
   const pdf = await downloadBytes(page, '#export-pdf');
-  expect(pdf.name).toBe('quietqr-url.pdf');
+  expect(pdf.name).toBe('quietqr-url-100mm.pdf');
   const text = Buffer.from(pdf.bytes).toString('latin1');
   expect(text.startsWith('%PDF-1.4')).toBe(true);
   expect(text.endsWith('%%EOF\n')).toBe(true);
   expect(text).not.toContain('example.ch');
 
-  await expect(page.locator('#export [role=status]').last()).toContainText('quietqr-url.pdf');
+  await expect(page.locator('#export [role=status]').last()).toContainText('quietqr-url-100mm.pdf');
+  expect(text).toContain('/MediaBox [0 0 283.4646 283.4646]');
   expect(problems).toEqual([]);
 });
 
@@ -150,7 +155,15 @@ test('SVG als Logo wird abgelehnt, auch mit falscher Endung', async ({ page }) =
   await expect(page.locator('.qr-frame svg image')).toHaveCount(0);
 });
 
-test('unlesbarer Code: deutliche Warnung mit Vorschlägen', async ({ page }) => {
+test('kleine Druckgrösse: Hinweis auf zu kleine Module', async ({ page }) => {
+  await page.fill('#f-url-url', 'https://example.ch/' + 'x'.repeat(200));
+  await page.selectOption('#export-print-size', '20');
+  await expect(page.locator('#export-print-info')).toContainText('schwer lesbar');
+  await page.selectOption('#export-print-size', '100');
+  await expect(page.locator('#export-print-info')).not.toContainText('schwer lesbar');
+});
+
+test('unlesbarer Code: Warnung mit Vorschlägen und gesperrter Export', async ({ page }) => {
   await page.fill('#f-url-url', 'https://example.ch/');
   await expect(page.locator('#export')).toContainText(verified);
   await page.locator('#design-fg').fill('#f4f4f4');
@@ -158,7 +171,13 @@ test('unlesbarer Code: deutliche Warnung mit Vorschlägen', async ({ page }) => 
   await expect(alert).toBeVisible();
   await expect(alert).toContainText('nicht gelesen werden');
   await expect(alert).toContainText('Kontrast erhöhen');
+  await expect(alert).toContainText('Export ist gesperrt');
   await expect(page.locator('#export')).not.toContainText(verified);
+  for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeDisabled();
+  // Wieder lesbar → Export wieder frei.
+  await page.locator('#design-fg').fill('#000000');
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+  for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeEnabled();
 });
 
 test('ohne gültigen Inhalt ist der Export gesperrt', async ({ page }) => {

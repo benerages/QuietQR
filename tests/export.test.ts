@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { exportFilename, safeStem } from '../src/export/filename.ts';
 import { arcToCubics, parsePath, type Segment } from '../src/export/path.ts';
 import { buildPdf, contentStream, num, type PdfImage } from '../src/export/pdf.ts';
+import { isPrintSize, MIN_MODULE_MM, moduleSizeMm, printSizesMm, type PrintSizeMm } from '../src/export/print-size.ts';
 import { svgString, xmlEscape } from '../src/export/svg-string.ts';
 import { encodeQr } from '../src/qr/encode.ts';
 import { defaultDesign, finderShapes, moduleShapes, type Design } from '../src/render/design.ts';
@@ -132,7 +133,7 @@ describe('PDF-Export', () => {
   }
 
   it('erzeugt ein strukturell gültiges PDF ohne Metadaten', async () => {
-    const text = checkStructure(await buildPdf(model(), null));
+    const text = checkStructure(await buildPdf(model(), null, 100));
     expect(text).not.toMatch(/\/Info|\/Producer|\/Creator|\/CreationDate|\/ModDate|\/Title|\/Author|\/Metadata/);
     expect(text).not.toContain('example.ch');
     expect(text).toContain('/MediaBox [0 0 283.4646 283.4646]');
@@ -140,13 +141,13 @@ describe('PDF-Export', () => {
 
   it('Inhaltsstrom: Hintergrund, Module, Marker mit even-odd', async () => {
     const m = model({ foreground: '#112233', background: '#ffeedd' });
-    const stream = contentStream(m, false);
+    const stream = contentStream(m, false, 100);
     expect(stream).toContain(`0 0 ${m.size} ${m.size} re`);
     expect(stream).toContain('1 0.9333 0.8667 rg');
     expect(stream).toContain('0.0667 0.1333 0.2 rg');
     expect(stream).toMatch(/\nf\*\n/);
     // Komprimiert = exakt der unkomprimierte Strom.
-    const pdf = ascii(await buildPdf(m, null));
+    const pdf = ascii(await buildPdf(m, null, 100));
     const match = /\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/.exec(pdf);
     const start = (match?.index ?? 0) + (match?.[0].length ?? 0);
     const compressed = Buffer.from(pdf.slice(start, start + Number(match?.[1])), 'latin1');
@@ -154,7 +155,7 @@ describe('PDF-Export', () => {
   });
 
   it('runde Formen werden zu Bézierkurven', () => {
-    const stream = contentStream(model({ moduleShape: 'dots', finderShape: 'circle' }), false);
+    const stream = contentStream(model({ moduleShape: 'dots', finderShape: 'circle' }), false, 100);
     expect(stream).toMatch(/ c\n/);
     expect(stream).not.toMatch(/[eE][+-]?\d/); // keine Exponenten
   });
@@ -166,7 +167,7 @@ describe('PDF-Export', () => {
       rgb: new Uint8Array([255, 0, 0, 0, 0, 255]),
       alpha: new Uint8Array([255, 0]),
     };
-    const text = checkStructure(await buildPdf(model({ logoPlate: 'border' }, true), image, identity));
+    const text = checkStructure(await buildPdf(model({ logoPlate: 'border' }, true), image, 100, identity));
     expect(text).toContain('/XObject << /Logo 5 0 R >>');
     expect(text).toContain('/SMask 6 0 R');
     expect(text).toContain('/Logo Do');
@@ -175,19 +176,29 @@ describe('PDF-Export', () => {
 
   it('ohne Transparenz keine Alpha-Maske', async () => {
     const image: PdfImage = { width: 1, height: 1, rgb: new Uint8Array([1, 2, 3]), alpha: null };
-    const text = checkStructure(await buildPdf(model({}, true), image, identity));
+    const text = checkStructure(await buildPdf(model({}, true), image, 100, identity));
     expect(text).not.toContain('/SMask');
+  });
+
+  it.each(printSizesMm)('Seitengrösse %i mm', async (mm) => {
+    const text = ascii(await buildPdf(model(), null, mm, identity));
+    expect(text).toContain(`/MediaBox [0 0 ${num((mm * 72) / 25.4)} ${num((mm * 72) / 25.4)}]`);
+  });
+
+  it('lehnt Druckgrössen ausserhalb der Liste ab', async () => {
+    await expect(buildPdf(model(), null, 17 as PrintSizeMm, identity)).rejects.toThrow();
+    expect(() => svgString(model(), 'x', 1e9 as PrintSizeMm)).toThrow();
   });
 
   it('lehnt unvollständige Bilddaten ab', async () => {
     const image: PdfImage = { width: 2, height: 2, rgb: new Uint8Array(3), alpha: null };
-    await expect(buildPdf(model({}, true), image, identity)).rejects.toThrow();
+    await expect(buildPdf(model({}, true), image, 100, identity)).rejects.toThrow();
   });
 });
 
 describe('SVG-Export', () => {
   it('ist eigenständig, ohne Skripte und externe Verweise', () => {
-    const svg = svgString(model({}, true), 'QR-Code');
+    const svg = svgString(model({}, true), 'QR-Code', 100);
     expect(svg.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg ')).toBe(true);
     expect(svg).not.toMatch(/<script|<foreignObject|\son[a-z]+=|javascript:|<style/i);
     const urls = [...svg.matchAll(/(?:https?:)?\/\/[^"\s]+/g)].map((m) => m[0]);
@@ -195,17 +206,18 @@ describe('SVG-Export', () => {
     expect(svg).toContain(`href="${pixel}"`);
     expect(svg).toContain(`xlink:href="${pixel}"`);
     expect(svg).toContain('width="100mm"');
+    expect(svgString(model(), 'x', 30)).toContain('width="30mm" height="30mm"');
     expect(svg).not.toContain('example.ch');
   });
 
   it('maskiert den Titel', () => {
-    expect(svgString(model(), '<b>&"\'')).toContain('<title>&lt;b&gt;&amp;&quot;&apos;</title>');
+    expect(svgString(model(), '<b>&"\'', 100)).toContain('<title>&lt;b&gt;&amp;&quot;&apos;</title>');
     expect(xmlEscape('a<b')).toBe('a&lt;b');
   });
 
   it('enthält dieselben Pfade wie die Vorschau', () => {
     const m = model({ moduleShape: 'rounded', finderShape: 'rounded' });
-    const svg = svgString(m, 'QR-Code');
+    const svg = svgString(m, 'QR-Code', 100);
     expect(svg).toContain(`d="${m.modulesPath}"`);
     expect(svg).toContain(`d="${m.findersPath}"`);
     expect(svg).not.toContain('crispEdges');
@@ -215,16 +227,18 @@ describe('SVG-Export', () => {
     const m = model({}, true);
     if (m.logo === null) throw new Error('kein Logo');
     const evil: SvgModel = { ...m, logo: { ...m.logo, image: { ...m.logo.image, href: 'https://evil.example/x.png' } } };
-    expect(() => svgString(evil, 'x')).toThrow();
-    expect(() => svgString({ ...m, foreground: 'red"/><script>' }, 'x')).toThrow();
+    expect(() => svgString(evil, 'x', 100)).toThrow();
+    expect(() => svgString({ ...m, foreground: 'red"/><script>' }, 'x', 100)).toThrow();
   });
 });
 
 describe('Dateinamen', () => {
   it('bestehen nur aus Positivliste und festen Bausteinen', () => {
     expect(exportFilename('url', 'png', 1015)).toBe('quietqr-url-1015px.png');
-    expect(exportFilename('wifi', 'svg')).toBe('quietqr-wifi.svg');
+    expect(exportFilename('wifi', 'svg', 50)).toBe('quietqr-wifi-50mm.svg');
+    expect(exportFilename('vcard', 'pdf', 100)).toBe('quietqr-vcard-100mm.pdf');
     expect(exportFilename('vcard', 'pdf')).toBe('quietqr-vcard.pdf');
+    expect(exportFilename('url', 'pdf', 1.5)).toBe('quietqr-url.pdf');
   });
 
   it.each([
@@ -243,6 +257,20 @@ describe('Dateinamen', () => {
   it('begrenzt die Länge', () => {
     expect(safeStem(['x'.repeat(200)]).length).toBeLessThanOrEqual(48);
     expect(safeStem(['---'])).toBe('quietqr');
+  });
+});
+
+describe('Druckgrösse', () => {
+  it('nur Werte aus der Liste', () => {
+    expect(isPrintSize(50)).toBe(true);
+    expect(isPrintSize(51)).toBe(false);
+    expect(isPrintSize(Number.NaN)).toBe(false);
+  });
+
+  it('Modulgrösse: kleine Drucke werden erkannt', () => {
+    const m = model({}, false, 'https://example.ch/' + 'x'.repeat(300));
+    expect(moduleSizeMm(100, m.size)).toBeCloseTo(100 / m.size, 10);
+    expect(moduleSizeMm(20, m.size)).toBeLessThan(MIN_MODULE_MM);
   });
 });
 

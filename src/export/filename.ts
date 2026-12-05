@@ -25,8 +25,9 @@ export function safeStem(parts: readonly (string | number)[]): string {
   return stem === '' ? 'quietqr' : stem;
 }
 
-export function exportFilename(typeId: string, format: ExportFormat, pixels?: number): string {
+/** @param size Pixel (PNG) bzw. Millimeter (SVG, PDF). */
+export function exportFilename(typeId: string, format: ExportFormat, size?: number): string {
   const parts: (string | number)[] = ['quietqr', typeId];
-  if (format === 'png' && pixels !== undefined) parts.push(`${pixels}px`);
+  if (size !== undefined && Number.isInteger(size) && size > 0) parts.push(`${size}${format === 'png' ? 'px' : 'mm'}`);
   return `${safeStem(parts)}.${format}`;
 }

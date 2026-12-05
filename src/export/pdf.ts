@@ -2,7 +2,7 @@
  * Minimaler, selbst geschriebener PDF-Generator (PDF 1.4) für genau einen
  * QR-Code als Vektorgrafik – ohne Fremdbibliothek.
  *
- * - Eine Seite, Kantenlänge PDF_PAGE_MM, Code inkl. Ruhezone füllt die Seite.
+ * - Eine Seite in der gewählten Druckgrösse; der Code inkl. Ruhezone füllt die Seite.
  * - Module und Positionsmarker als Pfade (Bögen → Bézierkurven).
  * - Logo als RGB-Bild mit Alpha-Maske (SMask), beides Flate-komprimiert.
  * - Keine Metadaten: kein Info-Dictionary, kein Producer, keine Zeitstempel,
@@ -10,9 +10,14 @@
  */
 import type { SvgModel } from '../render/svg-model.ts';
 import { parsePath, type Segment } from './path.ts';
+import { isPrintSize, type PrintSizeMm } from './print-size.ts';
 
-export const PDF_PAGE_MM = 100;
 const PT_PER_MM = 72 / 25.4;
+
+function pagePoints(sizeMm: PrintSizeMm): number {
+  if (!isPrintSize(sizeMm)) throw new Error('Ungültige Druckgrösse.');
+  return sizeMm * PT_PER_MM;
+}
 
 /** Rohe Bilddaten des Logos (aus dem normalisierten PNG gewonnen). */
 export interface PdfImage {
@@ -89,8 +94,8 @@ function roundedRectOperators(x: number, y: number, w: number, h: number, r: num
 }
 
 /** Inhaltsstrom der Seite; Koordinaten in Moduleinheiten, y nach unten (wie im SVG). */
-export function contentStream(model: SvgModel, hasImage: boolean): string {
-  const page = PDF_PAGE_MM * PT_PER_MM;
+export function contentStream(model: SvgModel, hasImage: boolean, sizeMm: PrintSizeMm): string {
+  const page = pagePoints(sizeMm);
   const scale = page / model.size;
   const ops: string[] = ['q', `${num(scale)} 0 0 ${num(-scale)} 0 ${num(page)} cm`];
 
@@ -132,10 +137,11 @@ const latin1 = (text: string): Uint8Array => {
 export async function buildPdf(
   model: SvgModel,
   image: PdfImage | null,
+  sizeMm: PrintSizeMm,
   compress: Deflate = deflate,
 ): Promise<Uint8Array> {
-  const page = num(PDF_PAGE_MM * PT_PER_MM);
-  const content = await compress(latin1(contentStream(model, image !== null && model.logo !== null)));
+  const page = num(pagePoints(sizeMm));
+  const content = await compress(latin1(contentStream(model, image !== null && model.logo !== null, sizeMm)));
   const useImage = image !== null && model.logo !== null;
 
   // Objekte: 1 Catalog, 2 Pages, 3 Page, 4 Content, 5 Bild, 6 Alpha-Maske

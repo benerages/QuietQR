@@ -85,7 +85,7 @@ Lizenz: **MIT**.
   Dateien abgelehnt, alle Varianten mit zbar zurückgelesen.
 - **Phase 4 – Export und Rücklese-Prüfung: umgesetzt, wartet auf OK.** Export PNG/SVG/PDF (`src/export/`, eigener
   PDF-Generator mit Bögen→Bézier), Rücklesetest mit zxing-wasm 3.1.8 (`src/verify/`, Vergleich der Rohbytes),
-  Export-Panel `src/ui/export-panel.ts`. 238 Unit-Tests, 7 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
+  Export-Panel `src/ui/export-panel.ts`. 251 Unit-Tests, 8 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
   `vite preview` mit den nginx-Headern. 72 PDF-Varianten mit Poppler gerendert und mit zxing exakt zurückgelesen.
 - Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
 - Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
@@ -110,9 +110,11 @@ Lizenz: **MIT**.
 - CSP Phase 4: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'` (nur die .wasm).
 - Rücklesetest: tryInvert aus (invertierte Codes gelten als unlesbar), Vergleich der Rohbytes mit UTF-8 des Inhalts.
   Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft genau die exportierte Grafik. Bei Fehlschlag
-  deutliche Warnung + Vorschläge, Export wird **nicht** blockiert.
-- PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: 100 × 100 mm.
-  PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>[-<px>px].<ext>` (Positivliste).
+  deutliche Warnung + Vorschläge, und der Export ist **gesperrt** (auch wenn das Prüfmodul nicht lädt), bis der
+  Test besteht (Entscheid Nutzer).
+- PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: Druckgrösse wählbar aus
+  fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
+  PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).
 - E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
 - Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
   Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.

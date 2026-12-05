@@ -8,7 +8,7 @@
  */
 import { isHexColor } from '../render/color.ts';
 import { isPngDataUrl, LOGO_PLATE_COLOR, n, type SvgModel } from '../render/svg-model.ts';
-import { PDF_PAGE_MM } from './pdf.ts';
+import { isPrintSize, type PrintSizeMm } from './print-size.ts';
 
 export function xmlEscape(value: string): string {
   return value.replace(/[&<>"']/g, (c) =>
@@ -22,16 +22,17 @@ function attrs(values: Readonly<Record<string, string>>): string {
     .join('');
 }
 
-export function svgString(model: SvgModel, title: string): string {
+export function svgString(model: SvgModel, title: string, sizeMm: PrintSizeMm): string {
   if (!isHexColor(model.foreground) || !isHexColor(model.background)) throw new Error('Ungültige Farbe.');
+  if (!isPrintSize(sizeMm)) throw new Error('Ungültige Druckgrösse.');
   const size = String(model.size);
   const root: Record<string, string> = {
     xmlns: 'http://www.w3.org/2000/svg',
     'xmlns:xlink': 'http://www.w3.org/1999/xlink',
     version: '1.1',
-    // Gleiche physische Grösse wie der PDF-Export.
-    width: `${PDF_PAGE_MM}mm`,
-    height: `${PDF_PAGE_MM}mm`,
+    // Gewählte Druckgrösse, gleich wie beim PDF-Export.
+    width: `${sizeMm}mm`,
+    height: `${sizeMm}mm`,
     viewBox: `0 0 ${size} ${size}`,
   };
   if (model.crisp) root['shape-rendering'] = 'crispEdges';
