@@ -83,11 +83,14 @@ Lizenz: **MIT**.
   qrcodegen getestet), Platzierung nach Fehlerkorrektur-Budget (`src/render/logo-layout.ts`, `encode-design.ts`),
   Oberfläche `src/ui/logo-form.ts`. 196 Tests. Browser-Test unter echter CSP: PNG/JPEG/WebP ok, SVG/Bomben/defekte
   Dateien abgelehnt, alle Varianten mit zbar zurückgelesen.
-- **Phase 4 – Export und Rücklese-Prüfung: umgesetzt, wartet auf OK.** Export PNG/SVG/PDF (`src/export/`, eigener
+- **Phase 4 – Export und Rücklese-Prüfung: erledigt.** Export PNG/SVG/PDF (`src/export/`, eigener
   PDF-Generator mit Bögen→Bézier), Rücklesetest mit zxing-wasm 3.1.8 (`src/verify/`, Vergleich der Rohbytes),
-  Export-Panel `src/ui/export-panel.ts`. 251 Unit-Tests, 8 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
+  Export-Panel `src/ui/export-panel.ts`. 251 Unit-Tests, 9 Playwright-E2E (`e2e/`, `npm run test:e2e`) gegen
   `vite preview` mit den nginx-Headern. 72 PDF-Varianten mit Poppler gerendert und mit zxing exakt zurückgelesen.
-- Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
+- **Phase 5 – CI/Härtung: umgesetzt, wartet auf OK.** `.github/workflows/ci.yml` (Jobs check, e2e, image, publish),
+  `renovate.json`, Biome-Lint (`biome.json`, `npm run lint`), Base-Image-Digests gepinnt, CI-Regeltests in
+  `tests/security-baseline.test.ts`. 257 Unit-Tests. Workflow mit zizmor (pedantic) ohne Befund; Image-Build erst in
+  der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
 - Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
 
 ## Getroffene Entscheide
@@ -116,8 +119,20 @@ Lizenz: **MIT**.
   fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
   PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).
 - E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
-- Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
-  Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.
+- Base-Images: `node:26-trixie-slim` (nur Build, `--platform=$BUILDPLATFORM` → läuft nativ) und
+  `nginxinc/nginx-unprivileged:stable-alpine-slim`, per Multi-Arch-Index-Digest gepinnt; Renovate aktualisiert.
+- Lint: **Biome** (eine Abhängigkeit, kein Plugin-Ökosystem) statt ESLint, weil typescript-eslint TypeScript 7 nicht
+  unterstützt. Lint + Format für TS/JS/CSS/JSON/YAML, Markdown ausgenommen; `useLiteralKeys` aus (Konflikt mit
+  `noPropertyAccessFromIndexSignature`). Bewusste Ausnahmen per `biome-ignore` mit Begründung.
+- Scanner: **Grype** statt Trivy (Trivy-Actions wurden im März 2026 kompromittiert; Grype und Syft vom selben Anbieter).
+  Abbruch ab «high», nur wenn eine Korrektur existiert (`only-fixed`).
+- Image: CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer), nur bei Push auf `main` (Tag
+  `edge`) und Tags `v*.*.*` (`x.y.z`, `x.y`, `latest`); immer auch `sha-<commit>`. Reihenfolge: pushen → Grype je
+  Plattform → Syft-SBOM je Plattform → `cosign sign` + `cosign attest` (keyless, Sigstore) → `cosign verify`.
+  Signatur heisst also «Scans bestanden». Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
+- CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
+  keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
+  Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
 
 ## Fallstricke
 - **Keine unsichtbaren Unicode-Zeichen im Quelltext** (Bidi, Zero-Width, C1): immer als `\uXXXX`
@@ -130,5 +145,7 @@ Lizenz: **MIT**.
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
 - GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
+- Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden);
+  Branch-Schutz für `main` mit Pflicht-Checks.
 - Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
   runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).

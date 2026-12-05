@@ -16,15 +16,11 @@ liefert nur statische Dateien aus und nimmt keine Eingaben, Uploads oder Bilder 
 ## Installation
 
 ```bash
-# 1. Base-Images einmalig per Digest pinnen (ersetzt die Platzhalter «sha256:PIN_ME»)
-./scripts/pin-images.sh
-git diff -- Dockerfile        # Ergebnis prüfen
-
-# 2. Internes Netz für NPMplus <-> Generator anlegen (ohne Internetzugang)
+# 1. Internes Netz für NPMplus <-> Generator anlegen (ohne Internetzugang)
 docker network create --internal quietqr-proxy
 docker network connect quietqr-proxy <name-des-npmplus-containers>
 
-# 3. Bauen und starten
+# 2. Bauen und starten
 docker compose build --pull
 docker compose up -d
 docker compose ps             # Status muss «healthy» werden

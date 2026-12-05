@@ -1,14 +1,16 @@
 # Multi-Stage-Build für QuietQR.
 #
-# Base-Images sind per Digest gepinnt. Die Platzhalter «sha256:PIN_ME» werden
-# einmalig mit scripts/pin-images.sh durch die aktuellen Digests ersetzt;
-# danach hält Renovate (Phase 5) sie aktuell. Ein nicht ersetzter Platzhalter
-# lässt den Build absichtlich fehlschlagen.
+# Base-Images sind per Digest (Multi-Arch-Index) gepinnt; Renovate hält Tag
+# und Digest aktuell. Von Hand neu pinnen: scripts/pin-images.sh
 
 # ---------------------------------------------------------------------------
 # Stage 1: Build (Node, nur zur Build-Zeit vorhanden)
+#
+# Läuft immer auf der Plattform des Build-Rechners ($BUILDPLATFORM): Das
+# Ergebnis sind plattformunabhängige statische Dateien. Beim Multi-Arch-Build
+# (amd64 + arm64) laufen Tests und Build so nativ statt emuliert.
 # ---------------------------------------------------------------------------
-FROM node:26-trixie-slim@sha256:PIN_ME AS build
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 
 WORKDIR /app
 RUN chown node:node /app
@@ -37,7 +39,7 @@ RUN npm run typecheck \
 # ---------------------------------------------------------------------------
 # Stage 2: Runtime (nur nginx + statische Dateien, keine Node-Laufzeit)
 # ---------------------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:PIN_ME AS runtime
+FROM nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime
 
 USER root
 

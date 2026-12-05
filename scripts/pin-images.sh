@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Ersetzt in einem Dockerfile jede FROM-Zeile «image:tag@sha256:…» (oder den
-# Platzhalter «@sha256:PIN_ME») durch den aktuellen Digest des Tags.
+# Ersetzt in einem Dockerfile jede FROM-Zeile «image:tag@sha256:…» durch den
+# aktuellen Digest des Tags (normalerweise erledigt das Renovate).
 #
 # Aufruf (auf dem Docker-Host, Debian 13):
 #   ./scripts/pin-images.sh            # bearbeitet ./Dockerfile
@@ -28,8 +28,9 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 cp "$dockerfile" "$tmp"
 
-# Alle Image-Referenzen aus FROM-Zeilen (ohne «AS name»).
-mapfile -t refs < <(awk 'toupper($1) == "FROM" { print $2 }' "$dockerfile")
+# Alle Image-Referenzen aus FROM-Zeilen: erstes Feld, das keine Option
+# («--platform=…») ist; «AS name» wird ignoriert.
+mapfile -t refs < <(awk 'toupper($1) == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { print $i; break } }' "$dockerfile")
 
 for ref in "${refs[@]}"; do
   image="${ref%@*}"            # Tag-Anteil ohne Digest

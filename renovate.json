@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "QuietQR: exakte Versionen, Actions per Commit-SHA, Base-Images per Digest, Wartefrist gegen kompromittierte Releases.",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "timezone": "Europe/Zurich",
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "rangeStrategy": "pin",
+  "ignoreScripts": true,
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 5,
+  "dependencyDashboard": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Werkzeugversionen im Workflow (Grype, Syft, cosign), markiert mit «# renovate:».",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>[^\\s]+)\\s+[A-Z_]+: (?<currentValue>v[0-9][^\\s]*)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "GitHub Actions gesammelt in einem PR.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Werkzeuge der Image-Prüfung gesammelt in einem PR.",
+      "matchManagers": ["custom.regex"],
+      "groupName": "Scan- und Signaturwerkzeuge"
+    },
+    {
+      "description": "zxing-wasm: Beim Update das Vite-Plugin zxingWithoutCdn und den SRI-Anker prüfen (Build bricht ab, wenn sich der CDN-Code ändert).",
+      "matchPackageNames": ["zxing-wasm"],
+      "prBodyNotes": [
+        "Achtung: Vite-Plugin `zxingWithoutCdn` (vite.config.ts) entfernt die jsDelivr-Adresse aus dem Bundle. Build und E2E-Rücklesetest müssen grün sein."
+      ]
+    },
+    {
+      "description": "Node: Major-Updates von Base-Image, @types/node und CI gemeinsam behandeln.",
+      "matchPackageNames": ["node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js (Major)",
+      "prBodyNotes": ["`NODE_VERSION` in `.github/workflows/ci.yml` auf dieselbe Major-Version setzen."]
+    }
+  ]
+}
