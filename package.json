@@ -1,0 +1,24 @@
+{
+  "name": "quietqr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Privacy-first, self-hosted QR code generator. Everything runs in your browser - no uploads, no tracking, no backend.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "build": "npm run typecheck && vite build && node scripts/verify-dist.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

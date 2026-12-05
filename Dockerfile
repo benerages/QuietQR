@@ -1,0 +1,69 @@
+# Multi-Stage-Build für QuietQR.
+#
+# Base-Images sind per Digest gepinnt. Die Platzhalter «sha256:PIN_ME» werden
+# einmalig mit scripts/pin-images.sh durch die aktuellen Digests ersetzt;
+# danach hält Renovate (Phase 5) sie aktuell. Ein nicht ersetzter Platzhalter
+# lässt den Build absichtlich fehlschlagen.
+
+# ---------------------------------------------------------------------------
+# Stage 1: Build (Node, nur zur Build-Zeit vorhanden)
+# ---------------------------------------------------------------------------
+FROM node:26-trixie-slim@sha256:PIN_ME AS build
+
+WORKDIR /app
+RUN chown node:node /app
+USER node
+
+ENV NODE_ENV=development \
+    npm_config_ignore_scripts=true \
+    npm_config_audit=false \
+    npm_config_fund=false \
+    npm_config_update_notifier=false
+
+# Zuerst nur die Manifeste kopieren (Layer-Cache), dann exakt nach Lockfile
+# installieren – ohne Install-Skripte von Abhängigkeiten.
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+RUN npm ci --ignore-scripts
+
+COPY --chown=node:node . .
+
+# Typecheck, Tests, Build und Prüfung des Build-Ergebnisses (SRI, keine
+# Inline-Skripte, keine externen Ressourcen). Schlägt einer fehl, bricht der
+# Build ab.
+RUN npm run typecheck \
+ && npm test \
+ && npm run build
+
+# ---------------------------------------------------------------------------
+# Stage 2: Runtime (nur nginx + statische Dateien, keine Node-Laufzeit)
+# ---------------------------------------------------------------------------
+FROM nginxinc/nginx-unprivileged:stable-alpine-slim@sha256:PIN_ME AS runtime
+
+USER root
+
+# Mitgelieferte Beispielkonfiguration, Standardseiten und Entrypoint-Skripte
+# entfernen: Die Skripte würden zur Laufzeit Konfigurationsdateien
+# umschreiben wollen, was im read-only Container weder nötig noch erwünscht ist.
+RUN rm -rf /etc/nginx/conf.d /usr/share/nginx/html/* /docker-entrypoint.d /docker-entrypoint.sh \
+ && mkdir -p /etc/nginx/snippets
+
+# Konfiguration und Inhalte gehören root und sind für nginx (UID 101) nur lesbar.
+COPY --chown=root:root nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --chown=root:root nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY --from=build --chown=root:root /app/dist/ /usr/share/nginx/html/
+
+RUN chmod -R a=rX,u+w /usr/share/nginx/html /etc/nginx
+
+USER 101:101
+
+# Konfiguration bereits beim Build prüfen – als derselbe Benutzer wie zur Laufzeit.
+RUN nginx -t -c /etc/nginx/nginx.conf
+
+EXPOSE 8080
+STOPSIGNAL SIGQUIT
+
+# Healthcheck ohne Shell (Exec-Form); busybox-wget ist im Alpine-Image vorhanden.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+ENTRYPOINT ["nginx", "-g", "daemon off;"]

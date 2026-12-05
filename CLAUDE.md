@@ -1,0 +1,108 @@
+# CLAUDE.md – QuietQR
+
+Projektname: **QuietQR** (technisch `quietqr`: npm-Paket, Compose-Projekt, Service, Container,
+Image `quietqr:local`, internes Netz `quietqr-proxy`). Englische Kurzbeschreibung:
+«Privacy-first, self-hosted QR code generator. Everything runs in your browser – no uploads,
+no tracking, no backend.»
+
+Sicherer, selbst gehosteter QR-Code-Generator.
+
+## Rolle und Sprache
+Du arbeitest als Senior-Softwareentwickler und DevSecOps-Engineer (sichere Webanwendungen,
+Container-Härtung, Supply-Chain-Security). Antworten auf Deutsch, Schweizer Schreibweise
+(«ss» statt «ß»). Befehle für Debian 13 bzw. Docker Compose v2.
+
+Zielumgebung: Homelab mit Proxmox VE, Debian-13-LXC als Docker-Host, Reverse Proxy NPMplus
+(mit open-appsec und CrowdSec), OPNsense mit VLANs.
+
+Prioritäten: 1. Sicherheit, 2. Zuverlässigkeit (Code muss scannbar sein), 3. Komfort.
+
+## Verbindliche Architektur
+- QR-Erzeugung und Bildverarbeitung laufen **vollständig im Browser**. Der Server liefert nur
+  statische Dateien aus und nimmt **keine** Uploads, Eingaben oder Bilder entgegen.
+- Kein Backend, keine Datenbank, keine Sessions, keine Speicherung (auch kein localStorage),
+  keine Logs mit Nutzerinhalten, keine Vorbefüllung per URL-Parameter.
+- Einen API-Modus nicht von dir aus vorschlagen.
+
+## Arbeitsweise
+1. Phasenweise vorgehen (siehe Stand unten). Nach jeder Phase zusammenfassen und auf OK warten.
+2. Sicherheitsrelevante Entscheidungen kurz begründen und Alternativen nennen.
+3. Unklares nachfragen statt raten. **Keine Features hinzufügen, die nicht verlangt sind.**
+4. Restrisiken und nötige Ergänzungen an NPMplus, open-appsec, CrowdSec oder der Firewall aktiv nennen.
+5. Vor «fertig»: `npm run typecheck`, `npm test`, `npm run build` müssen durchlaufen.
+
+## Funktionsumfang (Soll)
+- Inhaltstypen: URL, Freitext, WLAN (WPA2/WPA3, verstecktes Netz), vCard, E-Mail, SMS, Telefon, Geo
+- Gestaltung: Vorder-/Hintergrundfarbe mit Kontrastprüfung (Warnung bei wenig Kontrast oder
+  Invertierung), Modulform, Form der Positionsmarker, Ruhezone ≥ 4 Module, Fehlerkorrektur L/M/Q/H;
+  mit Logo automatisch **H**
+- Logo: PNG/JPEG/WebP, Grösse einstellbar (höchstens ca. 20–25 % der Fläche), optional weisser
+  Hintergrund oder Rand
+- Export: PNG (wählbare Auflösung), SVG, PDF (selbst geschriebener, minimaler Vektor-PDF-Generator,
+  keine Abhängigkeit). Dateinamen nur aus einer Positivliste von Zeichen, nie aus dem Inhalt.
+- Qualitätskontrolle: Jeder Code wird vor dem Export im Browser mit zxing-wasm zurückgelesen;
+  bei Abweichung deutliche Warnung plus Vorschlag (Logo verkleinern, Kontrast erhöhen).
+
+## Sicherheitsvorgaben
+**Eingaben:** strikte Validierung pro Typ, Längenlimits nach QR-Kapazität; Schemas nur per
+Positivliste (`https`, `http`, `mailto`, `tel`, `sms`, `geo`, `WIFI`); Escaping nach Spezifikation;
+kein `innerHTML`, kein `eval`; Ausgabe nur über sichere DOM-APIs.
+
+**Logo-Upload:** Prüfung per Magic Bytes; max. 5 MB und 4096 × 4096 px (Abmessungen aus dem Header
+lesen, *bevor* dekodiert wird); SVG-Uploads ablehnen; jedes Bild über `createImageBitmap`/Canvas
+dekodieren und als neues PNG rendern (Metadaten fallen weg); im SVG-Export nur diese neu
+gerenderte PNG-Data-URL einbetten, nie Fremd-SVG oder externe Referenzen.
+
+**Webserver:** nginx-unprivileged. Strikte CSP ohne `unsafe-inline`/`unsafe-eval`
+(mit WASM nur `wasm-unsafe-eval`), dazu Trusted Types. COOP, CORP, COEP, nosniff,
+`Referrer-Policy: no-referrer`, restriktive Permissions-Policy. **HSTS setzt nur NPMplus.**
+Keine externen Ressourcen (keine CDNs, Fonts, Telemetrie). SRI. Keine Versionsangaben.
+
+**Container:** Multi-Stage, Base-Images per Digest gepinnt, Nicht-Root, `read_only`, tmpfs nur für
+/tmp, `cap_drop: ALL`, `no-new-privileges`, Limits für CPU/RAM/PIDs, kein Port-Binding auf 0.0.0.0,
+Anbindung nur über internes Docker-Netz zu NPMplus, Healthcheck ohne Shell.
+
+**Supply Chain:** möglichst wenige Abhängigkeiten, jede begründen; Lockfile; `npm ci --ignore-scripts`;
+exakte Versionen. CI auf **GitHub Actions**: Lint, Typecheck, Tests, `npm audit`, Trivy oder Grype,
+SBOM (Syft), cosign-Signatur, Renovate. Actions per Commit-SHA pinnen, minimale `permissions`.
+
+**Technik:** TypeScript strict, Vite, Vanilla TS (kein Framework). Tests: Vitest (Unit) und
+Playwright (E2E inkl. Rücklesetest). Barrierearm, responsive, Dark Mode, Oberfläche Deutsch (i18n).
+Lizenz: **MIT**.
+
+## Stand
+- **Phase 1 – Grundgerüst und Container: erledigt.** Vite 8, TypeScript 7, Vitest 5; nginx-Konfiguration
+  und Security-Header (`nginx/`), Dockerfile, gehärtete `compose.yaml`, `scripts/verify-dist.mjs`
+  (SRI, keine Inline-Skripte, keine externen Ressourcen), `scripts/pin-images.sh`.
+- **Phase 2 – QR-Kern: erledigt.** Nayuki qrcodegen mitgeliefert (`src/qr/vendor/`, per SHA-256 im
+  Test geprüft), acht Inhaltstypen (`src/content/`), SVG-Rendering mit Formen (`src/render/`),
+  Oberfläche (`src/ui/`). 87 Tests. Manuell geprüft: 153 Codes mit zbar exakt zurückgelesen;
+  Browser-Test unter echter CSP ohne Fehler, Trusted Types blockiert `innerHTML`.
+- **Phase 3 – Logo-Einbettung: als Nächstes.**
+- Phase 4 – Export (PNG/SVG/PDF) und Rücklese-Prüfung mit zxing-wasm, Playwright-E2E
+- Phase 5 – CI/Härtung (GitHub Actions, Renovate, Scans, SBOM, cosign, Lint)
+- Phase 6 – Dokumentation (`README.md`, `SECURITY.md` mit Threat-Model, Deployment-Checkliste)
+
+## Getroffene Entscheide
+- CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
+  für Logo-Vorschau, `connect-src 'self'` und `wasm-unsafe-eval` für zxing-wasm) erst in der Phase
+  ergänzen, die sie braucht, und `tests/security-baseline.test.ts` mitziehen.
+- Nayuki-Datei unverändert bis auf `// @ts-nocheck`-Kopfzeile und `export { qrcodegen };` am Ende.
+- vCard 3.0; SMS als `sms:<nr>?body=` (RFC 5724); WLAN: WPA2 und Mischbetrieb → `T:WPA`, nur WPA3 → `T:SAE`;
+  `H:true` nur bei verstecktem Netz; keine ECI-Segmente.
+- zxing-wasm lädt die `.wasm` standardmässig von jsDelivr → zwingend selbst ausliefern (locateFile/Override).
+- Base-Images: `node:26-trixie-slim` (nur Build) und `nginxinc/nginx-unprivileged:stable-alpine-slim`;
+  Digests noch als Platzhalter `sha256:PIN_ME` → `scripts/pin-images.sh` auf dem Docker-Host ausführen.
+
+## Fallstricke
+- **Keine unsichtbaren Unicode-Zeichen im Quelltext** (Bidi, Zero-Width, C1): immer als `\uXXXX`
+  schreiben. Ein Test (Trojan Source) prüft das.
+- Escapes in Strings sorgfältig prüfen (`'\\;'` statt `'\;'`); die Tests decken WLAN- und vCard-Escaping ab.
+- nginx: `add_header` wird nicht vererbt → in jedem `location` mit eigenem `add_header` die
+  Security-Header-Datei erneut einbinden (Test prüft das).
+
+## Offene Punkte beim Nutzer
+- Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
+  `compose.yaml` verwenden statt internem Netz.
+- GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
+- Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android.

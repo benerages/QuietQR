@@ -1,0 +1,62 @@
+# Gehärtete Compose-Datei (Docker Compose v2).
+#
+# Der Container veröffentlicht KEINEN Port. NPMplus erreicht ihn über das
+# interne Docker-Netz «quietqr-proxy» unter http://quietqr:8080.
+# Das Netz einmalig anlegen (siehe README):
+#   docker network create --internal quietqr-proxy
+#   docker network connect quietqr-proxy <npmplus-container>
+# «--internal» bedeutet: Über dieses Netz gibt es keinen Weg ins Internet.
+# Da der Generator nur statische Dateien ausliefert, braucht er keinen Egress.
+
+name: quietqr
+
+services:
+  quietqr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: quietqr:local
+    container_name: quietqr
+    restart: unless-stopped
+
+    # Nicht-Root (nginx-unprivileged), keine Rechteausweitung, keine Capabilities.
+    user: "101:101"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Root-Dateisystem schreibgeschützt; nur /tmp für PID-Datei und Puffer.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+
+    # Ressourcenlimits – grosszügig für statische Auslieferung, eng genug
+    # gegen Missbrauch.
+    cpus: 0.5
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 1024
+        hard: 1024
+
+    networks:
+      - quietqr-proxy
+
+    # Bewusst keine «ports:». Falls NPMplus mit «network_mode: host» läuft,
+    # stattdessen NUR an localhost binden (nie 0.0.0.0):
+    # ports:
+    #   - "127.0.0.1:18080:8080"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+networks:
+  quietqr-proxy:
+    external: true
+    name: quietqr-proxy

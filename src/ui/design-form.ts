@@ -1,0 +1,131 @@
+import { t, type MessageKey } from '../i18n/index.ts';
+import { eccLevels, type EccLevel } from '../qr/encode.ts';
+import { checkContrast, isHexColor } from '../render/color.ts';
+import {
+  clampQuietZone,
+  finderShapes,
+  moduleShapes,
+  QUIET_ZONE_MAX,
+  QUIET_ZONE_MIN,
+  type Design,
+  type FinderShape,
+  type ModuleShape,
+} from '../render/design.ts';
+import { el, replaceChildren } from './dom.ts';
+import type { Store } from './state.ts';
+
+function field(id: string, labelKey: MessageKey, control: HTMLElement, help?: HTMLElement): HTMLElement {
+  return el('div', { className: 'field' }, [
+    el('label', { text: t(labelKey), attrs: { for: id } }),
+    control,
+    ...(help ? [help] : []),
+  ]);
+}
+
+function selectOf<T extends string>(
+  id: string,
+  values: readonly T[],
+  labelKey: (value: T) => MessageKey,
+  current: T,
+  onChange: (value: T) => void,
+): HTMLSelectElement {
+  const select = el(
+    'select',
+    { attrs: { id, name: id } },
+    values.map((value) => el('option', { text: t(labelKey(value)), attrs: { value } })),
+  );
+  select.value = current;
+  select.addEventListener('change', () => {
+    const value = values.find((v) => v === select.value);
+    if (value !== undefined) onChange(value);
+  });
+  return select;
+}
+
+export class DesignForm {
+  readonly element: HTMLElement;
+  private readonly contrastStatus: HTMLElement;
+
+  constructor(store: Store) {
+    const design = store.current.design;
+
+    const colorInput = (id: string, value: string, key: 'foreground' | 'background'): HTMLInputElement => {
+      const input = el('input', { attrs: { type: 'color', id, name: id, value } });
+      input.addEventListener('input', () => {
+        if (isHexColor(input.value)) store.setDesign({ [key]: input.value.toLowerCase() } as Partial<Design>);
+      });
+      return input;
+    };
+
+    const quietZone = el('input', {
+      attrs: {
+        type: 'number',
+        id: 'design-quiet-zone',
+        name: 'design-quiet-zone',
+        min: String(QUIET_ZONE_MIN),
+        max: String(QUIET_ZONE_MAX),
+        step: '1',
+        inputmode: 'numeric',
+        value: String(design.quietZone),
+        'aria-describedby': 'design-quiet-zone-help',
+      },
+    });
+    quietZone.addEventListener('change', () => {
+      const value = clampQuietZone(Number(quietZone.value));
+      quietZone.value = String(value);
+      store.setDesign({ quietZone: value });
+    });
+
+    this.contrastStatus = el('div', { className: 'contrast-status', attrs: { role: 'status' } });
+
+    this.element = el('div', { className: 'design-form' }, [
+      el('div', { className: 'field-grid' }, [
+        field('design-fg', 'design.foreground', colorInput('design-fg', design.foreground, 'foreground')),
+        field('design-bg', 'design.background', colorInput('design-bg', design.background, 'background')),
+      ]),
+      this.contrastStatus,
+      el('div', { className: 'field-grid' }, [
+        field(
+          'design-module',
+          'design.moduleShape',
+          selectOf<ModuleShape>('design-module', moduleShapes, (v) => `option.module.${v}`, design.moduleShape, (v) =>
+            store.setDesign({ moduleShape: v }),
+          ),
+        ),
+        field(
+          'design-finder',
+          'design.finderShape',
+          selectOf<FinderShape>('design-finder', finderShapes, (v) => `option.finder.${v}`, design.finderShape, (v) =>
+            store.setDesign({ finderShape: v }),
+          ),
+        ),
+        field(
+          'design-ecc',
+          'design.ecc',
+          selectOf<EccLevel>('design-ecc', eccLevels, (v) => `option.ecc.${v}`, design.ecc, (v) =>
+            store.setDesign({ ecc: v }),
+          ),
+        ),
+        field(
+          'design-quiet-zone',
+          'design.quietZone',
+          quietZone,
+          el('p', { className: 'field-help', text: t('help.quietZone'), attrs: { id: 'design-quiet-zone-help' } }),
+        ),
+      ]),
+    ]);
+  }
+
+  update(design: Readonly<Design>): void {
+    const check = checkContrast(design.foreground, design.background);
+    replaceChildren(
+      this.contrastStatus,
+      check.messages.map((m) =>
+        el('p', {
+          className: m.key === 'contrast.ok' ? 'note ok' : 'note warning',
+          text: t(m.key, m.params),
+        }),
+      ),
+    );
+  }
+}

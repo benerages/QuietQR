@@ -1,0 +1,74 @@
+import { contentTypes, contentTypeIds, type ContentTypeId, type FieldValue } from '../content/index.ts';
+import { defaultDesign, type Design } from '../render/design.ts';
+
+/**
+ * Anwendungszustand – nur im Arbeitsspeicher. Es wird nichts in
+ * localStorage, Cookies, URL oder sonstwo abgelegt.
+ */
+export interface AppState {
+  typeId: ContentTypeId;
+  values: Record<ContentTypeId, Record<string, FieldValue>>;
+  /** Felder, mit denen schon interagiert wurde (erst dann Fehler anzeigen). */
+  touched: Record<ContentTypeId, Set<string>>;
+  design: Design;
+}
+
+function initialValues(): Record<ContentTypeId, Record<string, FieldValue>> {
+  const result = {} as Record<ContentTypeId, Record<string, FieldValue>>;
+  for (const id of contentTypeIds) result[id] = { ...contentTypes[id].defaults };
+  return result;
+}
+
+function initialTouched(): Record<ContentTypeId, Set<string>> {
+  const result = {} as Record<ContentTypeId, Set<string>>;
+  for (const id of contentTypeIds) result[id] = new Set<string>();
+  return result;
+}
+
+type Listener = (state: Readonly<AppState>) => void;
+
+export class Store {
+  private readonly state: AppState = {
+    typeId: 'url',
+    values: initialValues(),
+    touched: initialTouched(),
+    design: defaultDesign,
+  };
+
+  private readonly listeners = new Set<Listener>();
+
+  get current(): Readonly<AppState> {
+    return this.state;
+  }
+
+  subscribe(listener: Listener): void {
+    this.listeners.add(listener);
+  }
+
+  setType(typeId: ContentTypeId): void {
+    this.state.typeId = typeId;
+    this.emit();
+  }
+
+  setValue(name: string, value: FieldValue): void {
+    this.state.values[this.state.typeId][name] = value;
+    this.state.touched[this.state.typeId].add(name);
+    this.emit();
+  }
+
+  touch(name: string): void {
+    const touched = this.state.touched[this.state.typeId];
+    if (touched.has(name)) return;
+    touched.add(name);
+    this.emit();
+  }
+
+  setDesign(patch: Partial<Design>): void {
+    this.state.design = { ...this.state.design, ...patch };
+    this.emit();
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener(this.state);
+  }
+}

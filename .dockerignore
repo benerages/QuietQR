@@ -1,0 +1,12 @@
+# Nur das in den Build-Kontext geben, was der Build braucht.
+.git
+.github
+node_modules
+dist
+coverage
+test-results
+playwright-report
+*.log
+.env
+.env.*
+# compose.yaml bleibt drin: die Sicherheitstests prüfen sie beim Build.
