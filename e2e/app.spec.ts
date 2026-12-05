@@ -180,6 +180,19 @@ test('unlesbarer Code: Warnung mit Vorschlägen und gesperrter Export', async ({
   for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeEnabled();
 });
 
+test('Prüfmodul nicht ladbar: Warnung, Export aber möglich', async ({ page }) => {
+  await page.route('**/*.wasm', (route) => route.abort());
+  await page.goto('/');
+  const url = 'https://example.ch/ungeprueft';
+  await page.fill('#f-url-url', url);
+  const alert = page.locator('#export [role=alert]');
+  await expect(alert).toContainText('Rücklesetest nicht möglich');
+  await expect(alert).not.toContainText('Export ist gesperrt');
+  for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeEnabled();
+  const png = await downloadBytes(page, '#export-png');
+  expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
+});
+
 test('ohne gültigen Inhalt ist der Export gesperrt', async ({ page }) => {
   for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeDisabled();
 });

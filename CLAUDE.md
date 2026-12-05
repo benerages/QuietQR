@@ -110,8 +110,8 @@ Lizenz: **MIT**.
 - CSP Phase 4: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'` (nur die .wasm).
 - Rücklesetest: tryInvert aus (invertierte Codes gelten als unlesbar), Vergleich der Rohbytes mit UTF-8 des Inhalts.
   Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft genau die exportierte Grafik. Bei Fehlschlag
-  deutliche Warnung + Vorschläge, und der Export ist **gesperrt** (auch wenn das Prüfmodul nicht lädt), bis der
-  Test besteht (Entscheid Nutzer).
+  deutliche Warnung + Vorschläge, und der Export ist **gesperrt**, bis der Test besteht. Lädt das Prüfmodul nicht
+  (z. B. fremde CSP), nur Warnung, Export bleibt möglich (beides Entscheid Nutzer).
 - PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: Druckgrösse wählbar aus
   fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
   PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).

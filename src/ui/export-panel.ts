@@ -42,6 +42,14 @@ export interface ExportInput {
   readonly title: string;
 }
 
+/**
+ * Export erlaubt bei bestandener Prüfung – und, mit Warnung, wenn das Prüfmodul
+ * nicht geladen werden konnte. Unlesbare oder abweichende Codes bleiben gesperrt.
+ */
+export function isExportAllowed(result: ReadbackResult | null): boolean {
+  return result?.status === 'ok' || result?.status === 'unavailable';
+}
+
 export class ExportPanel {
   readonly element: HTMLElement;
   private readonly verifyStatus: HTMLElement;
@@ -137,8 +145,9 @@ export class ExportPanel {
   }
 
   private updateButtons(): void {
-    // Gesperrt, solange kein Code vorliegt oder der Rücklesetest nicht bestanden ist.
-    const disabled = this.busy || this.input?.model == null || this.result?.status !== 'ok';
+    // Gesperrt, solange kein Code vorliegt, die Prüfung läuft oder der Code nachweislich
+    // unlesbar ist. Lädt das Prüfmodul nicht, wird nur gewarnt (Entscheid Nutzer).
+    const disabled = this.busy || this.input?.model == null || !isExportAllowed(this.result);
     for (const b of this.buttons) b.disabled = disabled;
   }
 
@@ -232,10 +241,8 @@ export class ExportPanel {
       this.verifyAlert.hidden = true;
       return;
     }
-    const children: Node[] = [
-      el('p', { className: 'verify-title', text: t(key) }),
-      el('p', { text: t('verify.blocked') }),
-    ];
+    const children: Node[] = [el('p', { className: 'verify-title', text: t(key) })];
+    if (key !== 'verify.unavailable') children.push(el('p', { text: t('verify.blocked') }));
     if (key !== 'verify.unavailable') {
       children.push(
         el('p', { text: t('verify.suggestions') }),
@@ -268,7 +275,7 @@ export class ExportPanel {
         const bitmap = input.logo ? await logoBitmap(input.logo) : null;
         const canvas = renderCanvas(model, ppm, bitmap);
         result = await this.verify(input, ppm, canvas);
-        if (result.status !== 'ok') {
+        if (!isExportAllowed(result)) {
           canvas.width = 0;
           canvas.height = 0;
           this.block(result, generation);
@@ -281,7 +288,7 @@ export class ExportPanel {
       } else {
         // SVG und PDF entstehen aus demselben Modell wie die geprüfte Rastergrafik.
         result = await this.currentCheck();
-        if (result.status !== 'ok') {
+        if (!isExportAllowed(result)) {
           this.block(result, generation);
           return;
         }

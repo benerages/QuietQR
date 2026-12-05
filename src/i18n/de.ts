@@ -184,7 +184,7 @@ export const de = {
     'Achtung: Der Code konnte beim Rücklesetest nicht gelesen werden. So exportiert, funktioniert er voraussichtlich nicht.',
   'verify.mismatch': 'Achtung: Der zurückgelesene Inhalt weicht vom eingegebenen ab. Bitte nicht so verwenden.',
   'verify.unavailable':
-    'Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Den Code vor Gebrauch mit einem Smartphone testen.',
+    'Achtung: Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Der Export ist ungeprüft – den Code vor Gebrauch unbedingt mit einem Smartphone testen.',
   'verify.blocked': 'Der Export ist gesperrt, bis der Rücklesetest besteht.',
   'verify.suggestions': 'Vorschläge:',
   'suggest.logo': 'Logo verkleinern oder entfernen.',
