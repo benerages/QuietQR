@@ -82,6 +82,7 @@ const scripts = files
   .map((f) => readFileSync(f, 'utf8'))
   .join('\n');
 const wasmFiles = files.filter((f) => f.endsWith('.wasm'));
+if (wasmFiles.length === 0) errors.push('Keine .wasm-Datei im Build gefunden.');
 for (const file of wasmFiles) {
   const hash = createHash('sha384').update(readFileSync(file)).digest('base64');
   if (!scripts.includes(`sha384-${hash}`)) errors.push(`Kein passender SRI-Hash für ${relative(dist, file)} im Code.`);

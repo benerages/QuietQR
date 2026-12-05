@@ -37,6 +37,7 @@ export type ReadbackResult =
   | { readonly status: 'unavailable' };
 
 let prepared: Promise<unknown> | null = null;
+let initialized = false;
 
 /**
  * Initialisiert zxing mit den übergebenen Binärdaten. locateFile wird nur
@@ -49,15 +50,21 @@ export function initReader(wasmBinary: ArrayBuffer): Promise<unknown> {
       locateFile: (path: string) => path,
     },
     fireImmediately: true,
-  }).catch((error: unknown) => {
-    prepared = null; // später erneut versuchen dürfen
-    throw error;
-  });
+  })
+    .then((mod) => {
+      initialized = true;
+      return mod;
+    })
+    .catch((error: unknown) => {
+      prepared = null; // später erneut versuchen dürfen
+      initialized = false;
+      throw error;
+    });
   return prepared;
 }
 
 export function isReaderInitialized(): boolean {
-  return prepared !== null;
+  return initialized;
 }
 
 export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {

@@ -154,7 +154,14 @@ export async function buildPdf(
 
   if (useImage) {
     const { width, height, rgb, alpha } = image;
-    if (rgb.length !== width * height * 3 || (alpha !== null && alpha.length !== width * height)) {
+    if (
+      !Number.isInteger(width) ||
+      width < 1 ||
+      !Number.isInteger(height) ||
+      height < 1 ||
+      rgb.length !== width * height * 3 ||
+      (alpha !== null && alpha.length !== width * height)
+    ) {
       throw new Error('Bilddaten unvollständig.');
     }
     const rgbData = await compress(rgb);

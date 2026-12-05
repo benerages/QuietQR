@@ -46,7 +46,12 @@ export async function loadLogo(file: Blob): Promise<LoadResult> {
   const sizeError = checkFileSize(file.size);
   if (sizeError !== null) return { ok: false, error: sizeError };
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return { ok: false, error: 'decode' };
+  }
   const header = inspectImage(bytes);
   if (!header.ok) return { ok: false, error: header.error };
 

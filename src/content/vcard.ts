@@ -93,12 +93,16 @@ export const vcardContent: ContentType = {
     let website = '';
     const websiteInput = str(values, 'website');
     if (websiteInput !== '') {
-      const parsed = parseWebUrl(websiteInput);
-      if (parsed.ok) {
-        website = parsed.href;
-        warnings = parsed.warnings;
-      } else {
-        errors.push(fieldError('website', parsed.key, parsed.params));
+      const before = errors.length;
+      checkText(errors, 'website', websiteInput, { maxLength: 500 });
+      if (errors.length === before) {
+        const parsed = parseWebUrl(websiteInput);
+        if (parsed.ok) {
+          website = parsed.href;
+          warnings = parsed.warnings;
+        } else {
+          errors.push(fieldError('website', parsed.key, parsed.params));
+        }
       }
     }
 
@@ -115,7 +119,9 @@ export const vcardContent: ContentType = {
     if (v.title !== '') lines.push(`TITLE:${escapeVcard(v.title)}`);
     for (const phone of phones) lines.push(`TEL;TYPE=${phone.type}:${phone.value}`);
     if (email !== '') lines.push(`EMAIL;TYPE=INTERNET:${email}`);
-    if (website !== '') lines.push(`URL:${escapeVcard(website)}`);
+    // RFC 2426 (Abschnitt 3.6.8): URL hat den Typ URI, nicht TEXT – keine Backslash-Maskierung.
+    // parseWebUrl garantiert bereits, dass keine Zeilenumbrüche oder Steuerzeichen enthalten sind.
+    if (website !== '') lines.push(`URL:${website}`);
     if (v.street !== '' || v.postalCode !== '' || v.city !== '' || v.country !== '') {
       // ADR: Postfach;Adresszusatz;Strasse;Ort;Region;PLZ;Land
       lines.push(

@@ -65,12 +65,22 @@ describe('Freitext', () => {
     expect(payload('text', { text: 'Grüezi\r\nmitenand' })).toBe('Grüezi\nmitenand');
   });
 
-  it('lehnt einen reinen Link mit unerlaubtem Schema ab', () => {
-    expect(errorKeys('text', { text: 'javascript:alert(1)' })).toEqual(['error.text.scheme']);
+  it.each([
+    'javascript:alert(1)',
+    "javascript:alert('hello world')",
+    'javascript: alert(1)',
+    'data:text/html,<h1>Hallo Welt</h1>',
+    'data: text/html,<b>x</b>',
+    'file:///Users/me/My Documents/x.txt',
+    'vbscript: msgbox 1',
+    'ftp://example.ch/a b',
+  ])('lehnt unerlaubtes Schema %s ab (auch mit Leerzeichen)', (text) => {
+    expect(errorKeys('text', { text })).toEqual(['error.text.scheme']);
   });
 
   it('erlaubt normalen Text mit Doppelpunkt', () => {
     expect(payload('text', { text: 'Achtung: Treffpunkt 12:30' })).toBe('Achtung: Treffpunkt 12:30');
+    expect(payload('text', { text: 'Hinweis:\nBitte anrufen' })).toBe('Hinweis:\nBitte anrufen');
   });
 
   it('lehnt Steuerzeichen ab', () => {
@@ -167,6 +177,14 @@ describe('vCard', () => {
       'error.email',
       'error.url.scheme',
     ]);
+    expect(errorKeys('vcard', { firstName: 'A', website: `https://example.ch/${'a'.repeat(500)}` })).toEqual([
+      'error.tooLong',
+    ]);
+  });
+
+  it('maskiert Kommas und Semikolons in URL nicht (RFC 2426 Typ URI)', () => {
+    const vcard = payload('vcard', { firstName: 'A', website: 'https://example.ch/a,b;c' });
+    expect(vcard.split('\r\n')).toContain('URL:https://example.ch/a,b;c');
   });
 });
 

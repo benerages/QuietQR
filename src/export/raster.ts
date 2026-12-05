@@ -21,11 +21,32 @@ function dataUrlBytes(dataUrl: string): Uint8Array {
 
 let cached: { readonly dataUrl: string; readonly bitmap: Promise<ImageBitmap> } | null = null;
 
+function releaseCached(): void {
+  if (cached === null) return;
+  const old = cached.bitmap;
+  cached = null;
+  // Verzögert schliessen, damit laufende synchrone drawImage-Aufrufe im selben Turn noch fertig werden.
+  void old.then(
+    (bitmap) => setTimeout(() => bitmap.close(), 0),
+    () => {},
+  );
+}
+
+/** Gibt ein zwischengespeichertes Logo-ImageBitmap frei (z. B. wenn das Logo entfernt wird). */
+export function clearLogoBitmapCache(): void {
+  releaseCached();
+}
+
 /** Dekodiert das normalisierte Logo (zwischengespeichert für das aktuelle Logo). */
 export function logoBitmap(logo: LogoImage): Promise<ImageBitmap> {
   if (cached?.dataUrl !== logo.dataUrl) {
+    releaseCached();
     const blob = new Blob([dataUrlBytes(logo.dataUrl) as BlobPart], { type: 'image/png' });
-    cached = { dataUrl: logo.dataUrl, bitmap: createImageBitmap(blob) };
+    const promise = createImageBitmap(blob).catch((error: unknown) => {
+      if (cached?.bitmap === promise) cached = null;
+      throw error;
+    });
+    cached = { dataUrl: logo.dataUrl, bitmap: promise };
   }
   return cached.bitmap;
 }

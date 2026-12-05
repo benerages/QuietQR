@@ -190,11 +190,16 @@ export class ExportPanel {
   }
 
   private async runCheck(generation: number): Promise<void> {
-    const result = await this.currentCheck();
+    let result: ReadbackResult;
+    try {
+      result = await this.currentCheck();
+    } catch {
+      result = { status: 'unavailable' };
+    }
     if (generation === this.generation) this.showResult(result);
   }
 
-  /** Rastert und liest zurück. Fehler beim Laden des Prüfmoduls → «unavailable». */
+  /** Rastert und liest zurück. Fehler beim Laden oder Rastern → «unavailable». */
   private async verify(input: ExportInput, ppm: number, canvas?: HTMLCanvasElement): Promise<ReadbackResult> {
     const model = input.model;
     if (model === null) return { status: 'unavailable' };
@@ -203,14 +208,17 @@ export class ExportPanel {
     } catch {
       return { status: 'unavailable' };
     }
-    const bitmap = input.logo ? await logoBitmap(input.logo) : null;
-    const target = canvas ?? renderCanvas(model, ppm, bitmap);
+    let target = canvas;
     try {
+      if (target === undefined) {
+        const bitmap = input.logo ? await logoBitmap(input.logo) : null;
+        target = renderCanvas(model, ppm, bitmap);
+      }
       return await readback(canvasPixels(target), input.payload);
     } catch {
       return { status: 'unavailable' };
     } finally {
-      if (canvas === undefined) {
+      if (canvas === undefined && target !== undefined) {
         target.width = 0;
         target.height = 0;
       }
@@ -278,16 +286,17 @@ export class ExportPanel {
         const ppm = pixelsPerModule(model.size, Number(this.pngSize.value));
         const bitmap = input.logo ? await logoBitmap(input.logo) : null;
         const canvas = renderCanvas(model, ppm, bitmap);
-        result = await this.verify(input, ppm, canvas);
-        if (!isExportAllowed(result)) {
+        try {
+          result = await this.verify(input, ppm, canvas);
+          if (!isExportAllowed(result)) {
+            this.block(result, generation);
+            return;
+          }
+          blob = await canvasToBlob(canvas, 'image/png');
+        } finally {
           canvas.width = 0;
           canvas.height = 0;
-          this.block(result, generation);
-          return;
         }
-        blob = await canvasToBlob(canvas, 'image/png');
-        canvas.width = 0;
-        canvas.height = 0;
         filename = exportFilename(input.typeId, 'png', ppm * model.size);
       } else {
         // SVG und PDF entstehen aus demselben Modell wie die geprüfte Rastergrafik.
@@ -314,7 +323,7 @@ export class ExportPanel {
       downloadBlob(blob, filename);
       this.exportStatus.textContent = t('export.done', { file: filename });
     } catch {
-      this.exportStatus.textContent = t('export.failed');
+      if (generation === this.generation) this.exportStatus.textContent = t('export.failed');
     } finally {
       this.busy = false;
       this.updateButtons();
@@ -323,7 +332,8 @@ export class ExportPanel {
 
   /** Rücklesetest nicht bestanden: keine Datei, deutliche Meldung. */
   private block(result: ReadbackResult, generation: number): void {
-    if (generation === this.generation) this.showResult(result);
+    if (generation !== this.generation) return;
+    this.showResult(result);
     this.exportStatus.textContent = t('export.blocked');
   }
 }

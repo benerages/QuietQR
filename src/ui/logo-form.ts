@@ -129,7 +129,7 @@ export class LogoForm {
   private async handleFile(file: File): Promise<void> {
     const generation = ++this.generation;
     this.showStatus(t('logo.loading'));
-    const result = await loadLogo(file);
+    const result = await loadLogo(file).catch(() => ({ ok: false as const, error: 'decode' as const }));
     if (generation !== this.generation) return; // inzwischen neue Auswahl oder entfernt
 
     if (result.ok) {

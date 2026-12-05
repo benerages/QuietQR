@@ -1,8 +1,10 @@
 import './styles.css';
 import { contentTypes } from './content/index.ts';
+import { clearLogoBitmapCache } from './export/raster.ts';
 import { defaultLocale, getLocale, setLocale, t } from './i18n/index.ts';
-import { encodeForDesign } from './render/encode-design.ts';
-import { buildSvgModel } from './render/svg-model.ts';
+import type { Design } from './render/design.ts';
+import { type DesignEncodeResult, encodeForDesign } from './render/encode-design.ts';
+import { buildSvgModel, type LogoImage, type SvgModel } from './render/svg-model.ts';
 import { ContentForm } from './ui/content-form.ts';
 import { DesignForm } from './ui/design-form.ts';
 import { replaceChildren } from './ui/dom.ts';
@@ -34,13 +36,35 @@ function start(): void {
   const preview = new Preview();
   const exportPanel = new ExportPanel();
 
+  // Kodierung und SVG-Modell nur neu berechnen, wenn sich Inhalt, Gestaltung oder Logo ändern
+  // (nicht bei reinen Fokus-/touch-Ereignissen – sonst würde der Export-Button beim Klick kurz gesperrt).
+  let cached: {
+    readonly payload: string;
+    readonly design: Readonly<Design>;
+    readonly logo: LogoImage | null;
+    readonly encoded: DesignEncodeResult;
+    readonly model: SvgModel | null;
+  } | null = null;
+
   const render = (state: Readonly<AppState>): void => {
     const content = contentTypes[state.typeId].encode(state.values[state.typeId]);
     const { logo, design } = state;
-    const logoAspect = logo === null ? null : logo.width / logo.height;
-    const encoded = content.ok ? encodeForDesign(content.payload, design, logoAspect) : null;
+    if (logo === null) clearLogoBitmapCache();
+    let encoded: DesignEncodeResult | null = null;
+    let model: SvgModel | null = null;
+    if (content.ok) {
+      if (cached === null || cached.payload !== content.payload || cached.design !== design || cached.logo !== logo) {
+        const logoAspect = logo === null ? null : logo.width / logo.height;
+        const nextEncoded = encodeForDesign(content.payload, design, logoAspect);
+        const nextModel = nextEncoded.qr.ok ? buildSvgModel(nextEncoded.qr.matrix, design, logo) : null;
+        cached = { payload: content.payload, design, logo, encoded: nextEncoded, model: nextModel };
+      }
+      encoded = cached.encoded;
+      model = cached.model;
+    } else {
+      cached = null;
+    }
     const qr = encoded?.qr ?? null;
-    const model = qr?.ok === true ? buildSvgModel(qr.matrix, design, logo) : null;
     contentForm.update(state, content);
     designForm.update(design, logo !== null);
     logoForm.update(design, logo);

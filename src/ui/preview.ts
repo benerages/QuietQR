@@ -26,6 +26,7 @@ export class Preview {
   private readonly notes: HTMLElement;
   private readonly payload: HTMLElement;
   private readonly payloadDetails: HTMLDetailsElement;
+  private renderedModel: SvgModel | null = null;
 
   constructor() {
     this.frame = el('div', { className: 'qr-frame' });
@@ -68,7 +69,10 @@ export class Preview {
     }
 
     const { matrix } = qr;
-    replaceChildren(this.frame, [createSvgElement(model, t('preview.svgTitle'))]);
+    if (this.renderedModel !== model) {
+      replaceChildren(this.frame, [createSvgElement(model, t('preview.svgTitle'))]);
+      this.renderedModel = model;
+    }
     this.frame.classList.remove('empty');
     this.status.textContent = '';
     this.status.classList.remove('error');
@@ -93,6 +97,7 @@ export class Preview {
   }
 
   private showEmpty(message: string, isError = false): void {
+    this.renderedModel = null;
     replaceChildren(this.frame, []);
     this.frame.classList.add('empty');
     this.status.textContent = message;

@@ -45,8 +45,8 @@ export function encodeForDesign(
     result.ok ? (placeLogo(result.matrix.version, result.matrix.ecc, area, logoAspect)?.areaPercent ?? 0) : 0;
 
   let best: EncodeResult = first;
-  let bestArea = areaOf(first);
   const firstPlacement = placeLogo(first.matrix.version, first.matrix.ecc, area, logoAspect);
+  let bestArea = firstPlacement?.areaPercent ?? 0;
   if (firstPlacement === null || firstPlacement.reduced) {
     for (let extra = 1; extra <= MAX_EXTRA_VERSIONS; extra++) {
       const version = first.matrix.version + extra;

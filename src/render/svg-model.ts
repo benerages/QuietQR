@@ -190,7 +190,11 @@ export function buildSvgModel(matrix: QrMatrix, design: Design, logo: LogoImage 
   if (!isHexColor(design.foreground) || !isHexColor(design.background)) {
     throw new Error('Ungültige Farbe.');
   }
-  if (logo !== null && (!isPngDataUrl(logo.dataUrl) || !(logo.width > 0 && logo.height > 0))) {
+  if (
+    logo !== null &&
+    (!isPngDataUrl(logo.dataUrl) ||
+      !(Number.isFinite(logo.width) && logo.width > 0 && Number.isFinite(logo.height) && logo.height > 0))
+  ) {
     throw new Error('Ungültiges Logo.');
   }
   const quiet = clampQuietZone(design.quietZone);

@@ -7,7 +7,10 @@
  * - Die Aussparung ist zentriert, hat in beiden Richtungen eine ungerade
  *   Modulzahl (exakt symmetrisch zur Mitte) und berührt nie Positionsmarker,
  *   Separatoren, Formatinformation oder Timing-Muster: Sie liegt vollständig
- *   im Bereich [9, size − 9).
+ *   im Bereich [9, size − 9). Hinweis: Bei Versionen mit ungerader Zahl an
+ *   Ausrichtungsmustern (7–13, 21–27, 35–40) liegt das mittlere
+ *   Ausrichtungsmuster im Zentrum und wird mit ausgespart; die übrigen
+ *   Ausrichtungsmuster bleiben erhalten.
  * - Ist der Code dafür zu klein, wird über `minVersionForLogo` eine grössere
  *   Version verlangt, statt das Logo über Strukturelemente zu legen.
  * - Mit Logo gilt immer Fehlerkorrektur H (siehe `effectiveEcc`).

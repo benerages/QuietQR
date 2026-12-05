@@ -78,8 +78,10 @@ response as soon as possible; fixes are released as a new image and noted in the
   photograph the code can read it.
 - **The user's device is trusted.** Malware or browser extensions can read what is typed.
 - **Different scanners behave differently.** The readback uses one decoder (zxing). Some scanners guess the
-  character set of non-ASCII text (no ECI segments are written), and some struggle with round finder patterns
-  combined with a logo. Test important codes with real devices.
+  character set of non-ASCII text (no ECI segments are written), some struggle with round finder patterns
+  combined with a logo, and on QR versions with a central alignment pattern (7–13, 21–27, 35–40) a centered logo
+  removes that central pattern (leaving the remaining alignment patterns intact). Test important codes with real
+  devices, especially when printing on curved surfaces.
 - **Readback can be unavailable.** If the decoder cannot be loaded (for example because a proxy changed the CSP or
   blocked the `.wasm` file), export is allowed with a warning and the code is unverified.
 - **The reverse proxy is outside this project.** TLS, HSTS, access control and its logs (which contain IP addresses

@@ -190,9 +190,13 @@ describe('PDF-Export', () => {
     expect(() => svgString(model(), 'x', 1e9 as PrintSizeMm)).toThrow();
   });
 
-  it('lehnt unvollständige Bilddaten ab', async () => {
-    const image: PdfImage = { width: 2, height: 2, rgb: new Uint8Array(3), alpha: null };
-    await expect(buildPdf(model({}, true), image, 100, identity)).rejects.toThrow();
+  it('lehnt unvollständige oder ungültige Bilddaten ab', async () => {
+    const incomplete: PdfImage = { width: 2, height: 2, rgb: new Uint8Array(3), alpha: null };
+    const zero: PdfImage = { width: 0, height: 0, rgb: new Uint8Array(0), alpha: null };
+    const fractional: PdfImage = { width: 1.5, height: 2, rgb: new Uint8Array(9), alpha: null };
+    await expect(buildPdf(model({}, true), incomplete, 100, identity)).rejects.toThrow();
+    await expect(buildPdf(model({}, true), zero, 100, identity)).rejects.toThrow();
+    await expect(buildPdf(model({}, true), fractional, 100, identity)).rejects.toThrow();
   });
 });
 

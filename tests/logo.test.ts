@@ -384,5 +384,8 @@ describe('SVG-Modell mit Logo', () => {
   it('lehnt unsinnige Logo-Abmessungen ab', () => {
     expect(() => buildSvgModel(matrix, design, { dataUrl: pixel, width: 0, height: 1 })).toThrow();
     expect(() => buildSvgModel(matrix, design, { dataUrl: pixel, width: Number.NaN, height: 1 })).toThrow();
+    expect(() =>
+      buildSvgModel(matrix, design, { dataUrl: pixel, width: Number.POSITIVE_INFINITY, height: 1 }),
+    ).toThrow();
   });
 });

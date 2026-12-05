@@ -196,3 +196,13 @@ test('Prüfmodul nicht ladbar: Warnung, Export aber möglich', async ({ page }) 
 test('ohne gültigen Inhalt ist der Export gesperrt', async ({ page }) => {
   for (const id of ['#export-png', '#export-svg', '#export-pdf']) await expect(page.locator(id)).toBeDisabled();
 });
+
+test('Fokuswechsel aus leerem optionalem Feld auf Export-Button lädt direkt herunter', async ({ page }) => {
+  await page.selectOption('#content-type', 'vcard');
+  await page.fill('#f-vcard-firstName', 'Anna');
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+  // In unberührtes optionales Feld klicken und direkt auf PNG-Export klicken (blur darf Klick nicht schlucken).
+  await page.click('#f-vcard-lastName');
+  const png = await downloadBytes(page, '#export-png');
+  expect(png.name).toMatch(/^quietqr-vcard-\d+px\.png$/);
+});
