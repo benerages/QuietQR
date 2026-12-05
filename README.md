@@ -10,6 +10,9 @@
 </p>
 
 <p align="center">
+  <a href="https://qr.chaschnutze.ch">
+    <img src="https://img.shields.io/badge/Live%20Demo-qr.chaschnutze.ch-7cc1c5?style=for-the-badge&labelColor=221f1d" alt="Live Demo: qr.chaschnutze.ch" />
+  </a>
   <a href="https://buymeacoffee.com/benerages">
     <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdc00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=141212" alt="Buy Me a Coffee" />
   </a>
@@ -18,6 +21,8 @@
 ---
 
 QuietQR is a lightweight static web application served by a hardened, read-only nginx container. QR encoding, logo processing, vector/raster export, and readback verification all run 100 % client-side. The server delivers static files only: it accepts no input, no uploads, and no images, stores nothing, and sets no cookies.
+
+Try it online: **[qr.chaschnutze.ch](https://qr.chaschnutze.ch)**
 
 ## Features
 
