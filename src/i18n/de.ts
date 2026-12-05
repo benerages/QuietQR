@@ -11,6 +11,7 @@ export const de: Messages = {
   'app.skipToContent': 'Zum Inhalt springen',
   'app.privacy':
     'Alle Eingaben und Bilder werden ausschliesslich in deinem Browser verarbeitet. Es werden keine Daten an den Server übertragen oder gespeichert.',
+  'app.version': 'Version v{version}',
   'app.language': 'Sprache',
   'app.theme': 'Darstellung',
   'theme.light': 'Hell',

@@ -10,6 +10,7 @@ export const en = {
   'app.skipToContent': 'Skip to content',
   'app.privacy':
     'All inputs and images are processed exclusively in your browser. No data is transmitted to or stored on the server.',
+  'app.version': 'Version v{version}',
   'app.language': 'Language',
   'app.theme': 'Theme',
   'theme.light': 'Light',

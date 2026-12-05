@@ -72,6 +72,12 @@ function zxingWithoutCdn(): Plugin {
 
 const require = createRequire(import.meta.url);
 
+/** Liest die aktuelle Version aus package.json. */
+function appVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: string };
+  return pkg.version ?? '0.0.0';
+}
+
 /** SHA-384 der zxing-wasm-Binärdatei für fetch(..., { integrity }). */
 function zxingWasmIntegrity(): string {
   const file = readFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm'));
@@ -89,6 +95,7 @@ export default defineConfig({
   plugins: [zxingWithoutCdn(), subresourceIntegrity()],
   define: {
     __ZXING_WASM_SRI__: JSON.stringify(zxingWasmIntegrity()),
+    __APP_VERSION__: JSON.stringify(appVersion()),
   },
   server: {
     // Entwicklungsserver nur lokal erreichbar.
