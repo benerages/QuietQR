@@ -52,34 +52,27 @@ docker network connect quietqr-proxy <reverse-proxy-container>
 
 Choose **Option A** or **Option B** below, start the container, and point your reverse proxy at `http://quietqr:8080`.
 
-### Option A: signed prebuilt image (default, recommended)
+### Option A: attested prebuilt image (default, recommended)
 
-[`compose.yaml`](compose.yaml) uses the prebuilt, signed multi-arch image (`linux/amd64`, `linux/arm64`) from `ghcr.io/benerages/quietqr`, pinned by digest — so you can run `docker compose up -d` right away without building locally.
+[`compose.yaml`](compose.yaml) uses the prebuilt, attested multi-arch image (`linux/amd64`, `linux/arm64`) from `ghcr.io/benerages/quietqr`, pinned by digest — so you can run `docker compose up -d` right away without building locally.
 
-Every published image has passed Grype vulnerability scanning, carries per-platform SPDX SBOM attestations, and is signed keyless with [cosign](https://github.com/sigstore/cosign).
+Every release image has passed Grype vulnerability scanning and is signed keyless via Sigstore using [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) (build provenance and per-platform SPDX SBOMs). The SPDX SBOM files are also attached directly to each GitHub Release.
 
 | Tag | Meaning |
 |---|---|
 | `x.y.z`, `x.y`, `latest` | Releases (git tags `vx.y.z`) |
-| `edge` | Latest commit on `main` |
-| `sha-<commit>` | Specific commit |
+| `sha-<commit>` | Release commit |
 
-To verify the signature yourself (or fetch the verified digest for a newer release, requires `cosign` and `jq`):
+To verify the build provenance and SBOM attestations yourself (requires [GitHub CLI `gh`](https://cli.github.com/)):
 
 ```bash
-cosign verify ghcr.io/benerages/quietqr:latest \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/benerages/QuietQR/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
-  | jq -r '.[0].critical.image["docker-manifest-digest"]'
+gh attestation verify oci://ghcr.io/benerages/quietqr:latest --owner benerages
 ```
 
-Optionally verify the SBOM attestation:
+Or verify a specific pinned digest:
 
 ```bash
-cosign verify-attestation --type spdxjson ghcr.io/benerages/quietqr@sha256:<digest> \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/benerages/QuietQR/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
-  > /dev/null && echo "SBOM attestation verified"
+gh attestation verify oci://ghcr.io/benerages/quietqr@sha256:<digest> --owner benerages
 ```
 
 ### Option B: build from source
@@ -146,7 +139,7 @@ Open the site in a browser, verify there are no CSP errors in the console, gener
 
 ## Deployment checklist
 
-- [ ] Image verified with `cosign verify` and deployed **by digest** (or built from a reviewed commit)
+- [ ] Image verified with `gh attestation verify` and deployed **by digest** (or built from a reviewed commit)
 - [ ] Container healthy with `read_only`, `cap_drop: ALL`, `no-new-privileges`, and resource limits intact
 - [ ] No public port bound (internal Docker network, or `127.0.0.1` only)
 - [ ] TLS, HTTP → HTTPS redirect, and HSTS configured on the reverse proxy
@@ -190,7 +183,7 @@ For E2E tests, install Chromium (`npx playwright install chromium`) or point to 
 | `public/` | QuietQR SVG logo / favicon |
 | `nginx/` | Unprivileged nginx config and strict security headers |
 | `tests/`, `e2e/` | Vitest unit/security tests and Playwright E2E tests |
-| `.github/workflows/ci.yml` | CI: lint, tests, audit, Grype scan, Syft SBOM, keyless cosign signing |
+| `.github/workflows/ci.yml` | CI: lint, tests, audit, Grype scan, Syft SBOM, GitHub Artifact Attestations (Sigstore) |
 
 ## Support
 

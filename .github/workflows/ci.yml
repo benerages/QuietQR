@@ -2,10 +2,10 @@
 #
 # - check:   Lint, Typecheck, Unit-Tests, Build (inkl. verify-dist), npm audit
 # - e2e:     Playwright gegen den Produktions-Build unter echter CSP
-# - image:   Image bauen (amd64) und mit Grype scannen – auch für Pull Requests
-# - publish: nur bei Push auf main und bei Tags v*: Multi-Arch-Image nach GHCR,
-#            erneuter Grype-Scan je Plattform, SBOM (Syft), cosign-Signatur
-#            und SBOM-Attestierung (keyless über Sigstore/OIDC)
+# - image:   Image bauen (amd64) und mit Grype scannen – auch für Pull Requests und main
+# - publish: nur bei Release-Tags v*.*.*: Multi-Arch-Image nach GHCR (latest, x.y.z, x.y),
+#            erneuter Grype-Scan je Plattform, SBOM (Syft), GitHub Artifact Attestations
+#            (Sigstore keyless, ohne sha256-*-Tags in GHCR) und Release-Assets
 #
 # Härtung: Actions per Commit-SHA gepinnt (Renovate aktualisiert sie),
 # Standardrechte leer, jedes Job nur die nötigen permissions, keine
@@ -36,8 +36,6 @@ env:
   GRYPE_VERSION: v0.122.1
   # renovate: datasource=github-releases depName=anchore/syft
   SYFT_VERSION: v1.57.2
-  # renovate: datasource=github-releases depName=sigstore/cosign
-  COSIGN_VERSION: v3.1.6
 
 jobs:
   check:
@@ -188,15 +186,16 @@ jobs:
           category: grype
 
   publish:
-    name: Veröffentlichen, signieren, SBOM
+    name: Veröffentlichen, attestieren, SBOM
     needs: [check, e2e, image]
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
-      contents: read # Quelltext auschecken
-      packages: write # Image nach GHCR pushen (inkl. Signatur und Attestierungen)
-      id-token: write # OIDC-Token für die keyless-Signatur mit cosign (Sigstore)
+      contents: write # Quelltext auschecken, SBOM-Assets und Digest ans GitHub Release hängen
+      packages: write # Multi-Arch-Image nach GHCR pushen
+      id-token: write # OIDC-Token für Sigstore-keyless-Attestierungen
+      attestations: write # Build-Provenance und SBOM-Attestierungen bei GitHub ablegen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,9 +218,8 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
-          # main → «edge»; Tag v1.2.3 → «1.2.3», «1.2» und «latest»; immer auch sha-<commit>.
+          # Tag v1.2.3 → «1.2.3», «1.2», «latest» und «sha-<commit>».
           tags: |
-            type=edge,branch=main
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=long
@@ -236,7 +234,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
-          # Build-Provenance (SLSA) als Attestierung im Image-Index.
           provenance: mode=max
           sbom: false
 
@@ -252,12 +249,7 @@ jobs:
         with:
           syft-version: ${{ env.SYFT_VERSION }}
 
-      - name: cosign installieren
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        with:
-          cosign-release: ${{ env.COSIGN_VERSION }}
-
-      # Erst scannen, dann signieren: Eine Signatur bedeutet «Scan bestanden».
+      # Erst scannen, dann attestieren: Eine Attestierung bedeutet «Scan bestanden».
       - name: Veröffentlichtes Image je Plattform scannen
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -278,24 +270,62 @@ jobs:
             "$SYFT" scan "registry:${IMAGE}@${DIGEST}" --platform "linux/${arch}" -o "spdx-json=sbom-${arch}.spdx.json"
           done
 
-      - name: Signieren und SBOM attestieren (cosign keyless)
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          cosign sign --yes "${IMAGE}@${DIGEST}"
-          for arch in amd64 arm64; do
-            cosign attest --yes --type spdxjson --predicate "sbom-${arch}.spdx.json" "${IMAGE}@${DIGEST}"
-          done
+      # Sigstore-keyless-Attestierungen über GitHub Artifact Attestations (push-to-registry: false,
+      # damit keine sha256-*-Referrer-Tags in GHCR das «latest»-Tag verdrängen).
+      - name: Build-Provenance attestieren (Sigstore keyless)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: false
 
-      - name: Signatur prüfen (wie auf dem Docker-Host)
+      - name: SBOM amd64 attestieren (Sigstore keyless)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom-amd64.spdx.json
+          push-to-registry: false
+
+      - name: SBOM arm64 attestieren (Sigstore keyless)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom-arm64.spdx.json
+          push-to-registry: false
+
+      - name: Attestierung prüfen (wie auf dem Docker-Host)
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cosign verify "${IMAGE}@${DIGEST}" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp '^https://github\.com/benerages/QuietQR/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
-            > /dev/null
-          echo "Signiert: ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" --owner benerages > /dev/null
+          echo "Attestiert: ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: SBOM-Assets und Container-Digest ans GitHub Release hängen
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --title "QuietQR ${version}" --generate-notes
+          fi
+          gh release upload "$TAG" sbom-amd64.spdx.json sbom-arm64.spdx.json --clobber
+          body=$(gh release view "$TAG" --json body --jq '.body')
+          if ! grep -q "ghcr.io/benerages/quietqr" <<<"$body"; then
+            {
+              printf '%s\n\n' "$body"
+              echo "### Container Image (GHCR)"
+              echo "- \`docker pull ghcr.io/benerages/quietqr:latest\`"
+              echo "- \`docker pull ghcr.io/benerages/quietqr:${version}\`"
+              echo "- Verified digest: \`ghcr.io/benerages/quietqr:${version}@${DIGEST}\`"
+              echo "- Verify attestation: \`gh attestation verify oci://ghcr.io/benerages/quietqr@${DIGEST} --owner benerages\`"
+            } > release-notes.md
+            gh release edit "$TAG" --notes-file release-notes.md
+          fi
 
       - name: SBOM als Artefakt ablegen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -14,7 +14,6 @@ response as soon as possible; fixes are released as a new image and noted in the
 | Version | Supported |
 |---|---|
 | latest release (`latest`, `x.y.z`) | yes |
-| `edge` (current `main`) | yes, best effort |
 | older releases | no – update to the latest release |
 
 ## Security design in brief
@@ -33,9 +32,9 @@ response as soon as possible; fixes are released as a new image and noted in the
   network without egress, no shell in the healthcheck, no version in headers.
 - **Supply chain.** One runtime dependency (`zxing-wasm`); the QR encoder is vendored and its hash is checked in a
   test. Exact versions, lockfile, `npm ci --ignore-scripts`. CI: lint, typecheck, tests, `npm audit`,
-  `npm audit signatures`, Grype scan, Syft SBOM, keyless cosign signature and SBOM attestation, build provenance.
-  Actions and base images are pinned by commit SHA and digest; Renovate updates them after a 3-day waiting period
-  (security fixes immediately).
+  `npm audit signatures`, Grype scan, Syft SBOM, Sigstore keyless build-provenance and SBOM attestations (GitHub Artifact
+  Attestations). Actions and base images are pinned by commit SHA and digest; Renovate updates them after a 3-day waiting
+  period (security fixes immediately).
 
 ## Threat model
 
@@ -67,7 +66,7 @@ response as soon as possible; fixes are released as a new image and noted in the
 | T6 | Exported files leak information | PDF without info dictionary or metadata; PNG/SVG generated from scratch; file names from a fixed pattern and character allowlist, never from the content |
 | T7 | Manipulated files on the way (proxy, cache, compromised mirror) | SRI on scripts, styles and the `.wasm` file; `verify-dist` fails the build on inline scripts, external resources or missing hashes |
 | T8 | Compromised dependency or build step | Minimal dependencies, exact versions, lockfile, install scripts disabled; decoder `.wasm` self-hosted with SRI (the default CDN download is removed from the bundle, and the build fails if that code changes); registry signatures checked; actions pinned by SHA; Renovate waiting period; least-privilege workflow permissions; no build cache shared between jobs |
-| T9 | Tampered or unverified image deployed | Images are published only after the vulnerability scan passed, then signed keyless with cosign; SBOM attestation and SLSA build provenance; deployment by verified digest |
+| T9 | Tampered or unverified image deployed | Release images are attested keyless via Sigstore (GitHub Artifact Attestations for SLSA build provenance and SPDX SBOMs) only after the vulnerability scan passes; deploy by verified digest |
 | T10 | Container compromise or breakout | Non-root, read-only, all capabilities dropped, `no-new-privileges`, `noexec` tmpfs, resource limits, no egress (internal network), no shell-based entrypoint scripts |
 | T11 | Denial of service against the container | Only static files; small header and body buffers, short timeouts, `GET`/`HEAD` only; CPU, memory and PID limits; heavy work runs client-side |
 | T12 | Clickjacking and cross-origin attacks | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, COOP/COEP/CORP, `Origin-Agent-Cluster` |
@@ -93,8 +92,8 @@ response as soon as possible; fixes are released as a new image and noted in the
 - **Third-party trust.** npm, Docker Hub base image maintainers, GitHub Actions, Grype/Syft and Sigstore are trusted
   parts of the supply chain. The scan fails only for high/critical vulnerabilities **with an available fix**;
   unfixed findings are reported but do not block.
-- **Mutable tags.** A tag such as `edge` can briefly point to an image that was pushed but not yet signed (for
-  example if the post-push scan fails). Always run `cosign verify` and deploy by digest.
+- **Mutable tags.** A tag such as `latest` can briefly point to an image that was pushed but not yet attested (for
+  example if the post-push scan fails). Always run `gh attestation verify` and deploy by digest.
 
 ### Out of scope
 

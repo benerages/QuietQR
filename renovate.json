@@ -24,7 +24,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Werkzeugversionen im Workflow (Grype, Syft, cosign), markiert mit «# renovate:».",
+      "description": "Werkzeugversionen im Workflow (Grype, Syft), markiert mit «# renovate:».",
       "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>[^\\s]+)\\s+[A-Z_]+: (?<currentValue>v[0-9][^\\s]*)"

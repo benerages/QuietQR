@@ -12,9 +12,9 @@ name: quietqr
 
 services:
   quietqr:
-    # Option A (default, recommended): prebuilt, signed multi-arch image from GHCR,
+    # Option A (default, recommended): prebuilt, attested multi-arch image from GHCR,
     # pinned by digest so `docker compose up -d` works out of the box.
-    # You can verify the signature with `cosign verify` (see README).
+    # You can verify its Sigstore attestation with `gh attestation verify` (see README).
     image: ghcr.io/benerages/quietqr:0.3.2@sha256:7e0c16a551e89f0e6b21fe91646ebbbc7839b1c151129eab3c9608ce65167485
 
     # Option B: build locally from source instead of pulling from GHCR.
