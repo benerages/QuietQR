@@ -13,6 +13,9 @@
   <a href="https://qr.chaschnutze.ch">
     <img src="https://img.shields.io/badge/Live%20Demo-qr.chaschnutze.ch-7cc1c5?style=for-the-badge&labelColor=221f1d" alt="Live Demo: qr.chaschnutze.ch" />
   </a>
+  <a href="https://github.com/benerages/QuietQR/pkgs/container/quietqr">
+    <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Fbenerages%2Fquietqr&query=%24.downloadCount&label=Docker%20Pulls&style=for-the-badge&color=5ec8a4&labelColor=221f1d&logo=docker&logoColor=ffffff" alt="Docker Pulls" />
+  </a>
   <a href="https://buymeacoffee.com/benerages">
     <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdc00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=141212" alt="Buy Me a Coffee" />
   </a>
