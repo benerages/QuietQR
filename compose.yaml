@@ -12,16 +12,17 @@ name: quietqr
 
 services:
   quietqr:
-    # Option A (recommended): prebuilt, signed image from GHCR, pinned by digest.
-    # Verify the signature first (see README), then replace <digest> and
-    # remove the «build:» block and the «image: quietqr:local» line below.
-    # image: ghcr.io/benerages/quietqr@sha256:<digest>
+    # Option A (default, recommended): prebuilt, signed multi-arch image from GHCR,
+    # pinned by digest so `docker compose up -d` works out of the box.
+    # You can verify the signature with `cosign verify` (see README).
+    image: ghcr.io/benerages/quietqr:0.3.2@sha256:7e0c16a551e89f0e6b21fe91646ebbbc7839b1c151129eab3c9608ce65167485
 
-    # Option B: build locally from source.
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: quietqr:local
+    # Option B: build locally from source instead of pulling from GHCR.
+    # Comment out `image:` above and uncomment the block below:
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    # image: quietqr:local
 
     container_name: quietqr
     restart: unless-stopped

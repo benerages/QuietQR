@@ -52,9 +52,11 @@ docker network connect quietqr-proxy <reverse-proxy-container>
 
 Choose **Option A** or **Option B** below, start the container, and point your reverse proxy at `http://quietqr:8080`.
 
-### Option A: signed prebuilt image (recommended)
+### Option A: signed prebuilt image (default, recommended)
 
-CI publishes multi-arch images (`linux/amd64`, `linux/arm64`) to `ghcr.io/benerages/quietqr`. Every published image has passed Grype vulnerability scanning, carries per-platform SPDX SBOM attestations, and is signed keyless with [cosign](https://github.com/sigstore/cosign).
+[`compose.yaml`](compose.yaml) uses the prebuilt, signed multi-arch image (`linux/amd64`, `linux/arm64`) from `ghcr.io/benerages/quietqr`, pinned by digest — so you can run `docker compose up -d` right away without building locally.
+
+Every published image has passed Grype vulnerability scanning, carries per-platform SPDX SBOM attestations, and is signed keyless with [cosign](https://github.com/sigstore/cosign).
 
 | Tag | Meaning |
 |---|---|
@@ -62,7 +64,7 @@ CI publishes multi-arch images (`linux/amd64`, `linux/arm64`) to `ghcr.io/benera
 | `edge` | Latest commit on `main` |
 | `sha-<commit>` | Specific commit |
 
-Verify the signature and extract the verified digest (requires `cosign` and `jq`):
+To verify the signature yourself (or fetch the verified digest for a newer release, requires `cosign` and `jq`):
 
 ```bash
 cosign verify ghcr.io/benerages/quietqr:latest \
@@ -70,8 +72,6 @@ cosign verify ghcr.io/benerages/quietqr:latest \
   --certificate-identity-regexp '^https://github\.com/benerages/QuietQR/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
   | jq -r '.[0].critical.image["docker-manifest-digest"]'
 ```
-
-In [`compose.yaml`](compose.yaml), enable `image: ghcr.io/benerages/quietqr@sha256:<digest>` with that digest and remove the `build:` block and `image: quietqr:local`. Always deploy **by digest**.
 
 Optionally verify the SBOM attestation:
 
@@ -84,7 +84,7 @@ cosign verify-attestation --type spdxjson ghcr.io/benerages/quietqr@sha256:<dige
 
 ### Option B: build from source
 
-[`compose.yaml`](compose.yaml) builds locally by default. The multi-stage Docker build runs typecheck, unit tests, and `verify-dist` (SRI hashes, no inline scripts, no external resources); if anything fails, no image is produced.
+If you prefer building locally instead of pulling from GHCR, comment out `image:` in [`compose.yaml`](compose.yaml) and uncomment the `build:` block (`image: quietqr:local`). The multi-stage Docker build runs typecheck, unit tests, and `verify-dist` (SRI hashes, no inline scripts, no external resources); if anything fails, no image is produced.
 
 ```bash
 docker compose build --pull
