@@ -58,7 +58,7 @@ export function createField(prefix: string, spec: FieldSpec, value: FieldValue, 
       select.addEventListener('change', () => events.onInput(spec.name, select.value));
       input = select;
     } else if (spec.kind === 'textarea') {
-      const textarea = el('textarea', { attrs: { id, name: spec.name, rows: '4', spellcheck: 'true' } });
+      const textarea = el('textarea', { attrs: { id, name: spec.name, rows: '4', spellcheck: 'false' } });
       textarea.value = typeof value === 'string' ? value : '';
       textarea.addEventListener('input', () => events.onInput(spec.name, textarea.value));
       input = textarea;

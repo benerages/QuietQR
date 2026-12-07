@@ -148,6 +148,8 @@ Open the site in a browser, verify there are no CSP errors in the console, gener
 - [ ] TLS, HTTP → HTTPS redirect, and HSTS configured on the reverse proxy
 - [ ] Reverse proxy forwards container security headers unmodified and does not rewrite bodies
 - [ ] WAF/IPS rules allow `/assets/*.js` and `/assets/*.wasm`
+- [ ] Rate limiting configured on the reverse proxy / WAF for public instances (not inside the container, where all traffic appears to come from the proxy IP)
+- [ ] Reverse proxy access logs configured to strip query strings (and avoid retaining client IPs where not needed)
 - [ ] Access restricted (access list / VPN) if intended for private use
 - [ ] Post-deployment checks pass with zero browser console errors
 

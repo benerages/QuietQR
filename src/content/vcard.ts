@@ -3,7 +3,11 @@ import { checkText, fieldError, isValidEmail, isValidPhone, normalizePhone, pars
 
 /** Maskierung von Textwerten nach RFC 2426 (vCard 3.0), Abschnitt 4. */
 export function escapeVcard(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r\n?|\n/g, '\\n');
 }
 
 const MAX = 200;

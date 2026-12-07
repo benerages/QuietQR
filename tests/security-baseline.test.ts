@@ -4,9 +4,10 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 
 function walk(dir: string): string[] {
@@ -133,6 +134,11 @@ describe('nginx-Konfiguration', () => {
     expect(format).not.toBe('');
     expect(format).not.toMatch(/\$remote_addr|\$http_user_agent|\$request_uri|\$args|\$query_string|\$request\b/);
   });
+
+  it('liefert die HTML-Shell mit Cache-Control: no-store aus', () => {
+    const rootBlock = /location \/ \{([\s\S]*?)\}/.exec(conf)?.[1] ?? '';
+    expect(rootBlock).toContain('add_header Cache-Control "no-store" always;');
+  });
 });
 
 describe('Quellcode', () => {
@@ -147,6 +153,7 @@ describe('Quellcode', () => {
     ['new Function', /new\s+Function\s*\(/],
     ['setTimeout mit String', /setTimeout\s*\(\s*['"`]/],
     ['externe URL in import', /from\s+['"]https?:/],
+    ['aktiviertes spellcheck', /spellcheck\s*[:=]\s*['"]true['"]/],
   ])('verwendet kein %s', (_name, pattern) => {
     for (const file of sources) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(pattern);

@@ -1,5 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { contentTypes } from '../src/content/index.ts';
 import { exportFilename, safeStem } from '../src/export/filename.ts';
 import { arcToCubics, parsePath, type Segment } from '../src/export/path.ts';
 import { buildPdf, contentStream, num, type PdfImage } from '../src/export/pdf.ts';
@@ -289,6 +290,39 @@ describe('Vorschläge nach fehlgeschlagener Prüfung', () => {
       'suggest.contrast',
     );
     expect(suggestions({ ...defaultDesign, moduleShape: 'dots' }, false)).toContain('suggest.shape');
+  });
+});
+
+describe('Kein Payload-Leak in Exporten (WLAN-Passwort)', () => {
+  it('enthält weder WLAN-Passwort noch SSID in SVG, PDF (roh und entpackt) oder Dateinamen', async () => {
+    const ssid = 'GeheimNetz-839201';
+    const secret = 'S3cr3tW1f1P@ss-839201!';
+    const encoded = contentTypes.wifi.encode({ ssid, security: 'wpa2', password: secret, hidden: false });
+    if (!encoded.ok) throw new Error('WLAN-Kodierung fehlgeschlagen');
+    expect(encoded.payload).toContain(secret);
+    expect(encoded.display).not.toContain(secret);
+
+    const m = model({}, false, encoded.payload);
+    const svg = svgString(m, 'QR-Code', 100);
+    const pdfBytes = await buildPdf(m, null, 100);
+    const pdfRaw = ascii(pdfBytes);
+
+    const inflatedStreams: string[] = [];
+    for (const match of pdfRaw.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)) {
+      const start = (match.index ?? 0) + match[0].length;
+      const compressed = Buffer.from(pdfRaw.slice(start, start + Number(match[1])), 'latin1');
+      inflatedStreams.push(inflateSync(compressed).toString('latin1'));
+    }
+    expect(inflatedStreams.length).toBeGreaterThan(0);
+
+    for (const needle of [secret, ssid, 'WIFI:']) {
+      expect(svg).not.toContain(needle);
+      expect(pdfRaw).not.toContain(needle);
+      for (const stream of inflatedStreams) expect(stream).not.toContain(needle);
+      expect(exportFilename('wifi', 'png', 1024)).not.toContain(needle);
+      expect(exportFilename('wifi', 'svg', 100)).not.toContain(needle);
+      expect(exportFilename('wifi', 'pdf', 100)).not.toContain(needle);
+    }
   });
 });
 

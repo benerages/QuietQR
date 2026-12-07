@@ -136,8 +136,13 @@ describe('WLAN', () => {
 });
 
 describe('vCard', () => {
-  it('maskiert nach RFC 2426', () => {
-    expect(escapeVcard('a\\b;c,d\ne')).toBe('a\\\\b\\;c\\,d\\ne');
+  it('maskiert nach RFC 2426 (inkl. CR, CRLF und LF)', () => {
+    expect(escapeVcard('a\\b;c,d\ne\r\nf\rg')).toBe('a\\\\b\\;c\\,d\\ne\\nf\\ng');
+  });
+
+  it('lehnt Zeilenumbrüche in Textfeldern ab (Schutz vor Zeilen-Injection)', () => {
+    expect(errorKeys('vcard', { firstName: 'Anna\nURL:https://evil.example' })).toEqual(['error.controlChars']);
+    expect(errorKeys('vcard', { firstName: 'Anna\rURL:https://evil.example' })).toEqual(['error.controlChars']);
   });
 
   it('erzeugt eine vollständige vCard 3.0 mit CRLF', () => {

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { inflateSync } from 'node:zlib';
 import { type Download, expect, type Page, test } from '@playwright/test';
 import { contentTypes } from '../src/content/index.ts';
 import { decodeImageFile, logoPng, utf8 } from './helpers.ts';
@@ -41,6 +42,32 @@ async function decodeSvg(page: Page, svg: Uint8Array): Promise<Uint8Array | null
   const png = await other.locator('#i').screenshot();
   await other.close();
   return decodeImageFile(new Uint8Array(png));
+}
+
+/** Liest alle PNG-Chunks (Typ und Nutzdaten) nach der 8-Byte-Signatur. */
+function pngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunks: { type: string; data: Uint8Array }[] = [];
+  let offset = 8;
+  while (offset + 12 <= bytes.length) {
+    const length = view.getUint32(offset);
+    const type = Buffer.from(bytes.subarray(offset + 4, offset + 8)).toString('ascii');
+    chunks.push({ type, data: bytes.subarray(offset + 8, offset + 8 + length) });
+    offset += 12 + length;
+  }
+  return chunks;
+}
+
+/** Entpackt alle FlateDecode-Ströme eines PDFs. */
+function inflatePdfStreams(pdf: Uint8Array): string[] {
+  const text = Buffer.from(pdf).toString('latin1');
+  const streams: string[] = [];
+  for (const match of text.matchAll(/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const compressed = Buffer.from(text.slice(start, start + Number(match[1])), 'latin1');
+    streams.push(inflateSync(compressed).toString('latin1'));
+  }
+  return streams;
 }
 
 const verified = 'Readback check passed';
@@ -116,6 +143,47 @@ test('WLAN mit Sonderzeichen und Umlauten wird exakt zurückgelesen', async ({ p
   expect(payload).toContain('P:pa\\:ss\\;w\\,o\\"rd\\\\x;');
   const png = await downloadBytes(page, '#export-png');
   expect(await decodeImageFile(png.bytes)).toEqual(utf8(payload));
+});
+
+test('WLAN-Passwort leckt nicht in PNG, SVG oder entpackte PDF-Daten', async ({ page }) => {
+  await page.click('#type-wifi');
+  const ssid = 'PrivatNetz-741852';
+  const secret = 'Sup3rS3cr3tWifi#741852';
+  await page.fill('#f-wifi-ssid', ssid);
+  await page.fill('#f-wifi-password', secret);
+  await expect(page.locator('#export')).toContainText(verified);
+
+  const png = await downloadBytes(page, '#export-png');
+  const svg = await downloadBytes(page, '#export-svg');
+  const pdf = await downloadBytes(page, '#export-pdf');
+
+  // PNG: keine Text-Metadaten-Chunks, kein Geheimnis in Roh- oder entpackten Bilddaten.
+  const chunks = pngChunks(png.bytes);
+  expect(chunks.some((c) => ['tEXt', 'zTXt', 'iTXt'].includes(c.type))).toBe(false);
+  const pngIdat = Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data));
+  const pngInflated = inflateSync(pngIdat).toString('latin1');
+  const pngRaw = Buffer.from(png.bytes).toString('latin1');
+
+  // SVG & PDF (roh und entpackte Ströme).
+  const svgText = Buffer.from(svg.bytes).toString('utf8');
+  const pdfRaw = Buffer.from(pdf.bytes).toString('latin1');
+  const pdfStreams = inflatePdfStreams(pdf.bytes);
+  expect(pdfStreams.length).toBeGreaterThan(0);
+
+  for (const needle of [secret, ssid, 'WIFI:']) {
+    expect(png.name).not.toContain(needle);
+    expect(svg.name).not.toContain(needle);
+    expect(pdf.name).not.toContain(needle);
+    expect(pngRaw).not.toContain(needle);
+    expect(pngInflated).not.toContain(needle);
+    expect(svgText).not.toContain(needle);
+    expect(pdfRaw).not.toContain(needle);
+    for (const stream of pdfStreams) expect(stream).not.toContain(needle);
+  }
+
+  const encoded = contentTypes.wifi.encode({ ssid, security: 'wpa2', password: secret, hidden: false });
+  if (!encoded.ok) throw new Error('Kodierung fehlgeschlagen');
+  expect(await decodeImageFile(png.bytes)).toEqual(utf8(encoded.payload));
 });
 
 test('Logo: ECC H, Export lesbar, SVG enthält nur das neu gerenderte PNG', async ({ page }) => {
