@@ -9,11 +9,14 @@
 //  4. Keine Source-Maps im Ergebnis.
 //  5. Keine bekannten CDN-Adressen in ausgelieferten Dateien (z. B. jsDelivr aus zxing-wasm).
 //  6. Jede .wasm-Datei ist per SRI-Hash im Code verankert, und der Hash passt.
+//  7. Jede vorkomprimierte .gz-Datei (nginx «gzip_static») entpackt exakt zu ihrem Original,
+//     damit nginx nichts anderes ausliefert als die oben geprüften Dateien.
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const errors = [];
@@ -89,11 +92,22 @@ for (const file of wasmFiles) {
   if (!scripts.includes(`sha384-${hash}`)) errors.push(`Kein passender SRI-Hash für ${relative(dist, file)} im Code.`);
 }
 
+// 7. Vorkomprimierte Dateien entsprechen ihrem Original
+const gzFiles = files.filter((f) => f.endsWith('.gz'));
+for (const file of gzFiles) {
+  const original = file.slice(0, -'.gz'.length);
+  if (!files.includes(original)) {
+    errors.push(`.gz ohne Original: ${relative(dist, file)}`);
+  } else if (!gunzipSync(readFileSync(file)).equals(readFileSync(original))) {
+    errors.push(`.gz weicht vom Original ab: ${relative(dist, file)}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error('verify-dist: FEHLER');
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
 console.log(
-  `verify-dist: OK (${files.length} Dateien, ${tags.length} SRI-geprüfte Verweise, ${wasmFiles.length} SRI-geprüfte .wasm)`,
+  `verify-dist: OK (${files.length} Dateien, ${tags.length} SRI-geprüfte Verweise, ${wasmFiles.length} SRI-geprüfte .wasm, ${gzFiles.length} .gz geprüft)`,
 );

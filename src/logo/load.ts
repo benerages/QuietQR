@@ -10,6 +10,7 @@
  *
  * Nichts davon verlässt den Browser; das Ergebnis liegt nur im Arbeitsspeicher.
  */
+import { canvasToBlob } from '../export/raster.ts';
 import { isPngDataUrl, type LogoImage } from '../render/svg-model.ts';
 import {
   checkFileSize,
@@ -36,10 +37,6 @@ function readAsDataUrl(blob: Blob): Promise<string> {
     reader.addEventListener('error', () => reject(reader.error ?? new Error('Lesefehler.')));
     reader.readAsDataURL(blob);
   });
-}
-
-function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
 export async function loadLogo(file: Blob): Promise<LoadResult> {
@@ -83,8 +80,7 @@ export async function loadLogo(file: Blob): Promise<LoadResult> {
     context.imageSmoothingQuality = 'high';
     context.drawImage(bitmap, 0, 0, target.width, target.height);
 
-    const png = await canvasToPng(canvas);
-    if (png === null) return { ok: false, error: 'decode' };
+    const png = await canvasToBlob(canvas, 'image/png');
     const dataUrl = await readAsDataUrl(png);
     if (!isPngDataUrl(dataUrl)) return { ok: false, error: 'decode' };
     return { ok: true, logo: { dataUrl, width: target.width, height: target.height } };

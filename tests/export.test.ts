@@ -10,6 +10,7 @@ import { encodeQr } from '../src/qr/encode.ts';
 import { type Design, defaultDesign, finderShapes, moduleShapes } from '../src/render/design.ts';
 import { encodeForDesign } from '../src/render/encode-design.ts';
 import { buildSvgModel, type LogoImage, type SvgModel } from '../src/render/svg-model.ts';
+import { isExportAllowed } from '../src/verify/readback.ts';
 import { suggestions } from '../src/verify/suggestions.ts';
 
 const pixel =
@@ -329,5 +330,19 @@ describe('Kein Payload-Leak in Exporten (WLAN-Passwort)', () => {
 describe('Vorbedingung', () => {
   it('Testinhalt passt in einen Code', () => {
     expect(encodeQr('https://example.ch/export', 'M').ok).toBe(true);
+  });
+});
+
+describe('Exportsperre nach Rücklesetest', () => {
+  it('gibt nur bei bestandener Prüfung oder fehlendem Prüfmodul frei', () => {
+    expect(isExportAllowed({ status: 'ok' })).toBe(true);
+    expect(isExportAllowed({ status: 'unavailable' })).toBe(true);
+  });
+
+  it('sperrt bei unlesbarem oder abweichendem Code, bei Prüffehlern und ohne Ergebnis', () => {
+    expect(isExportAllowed({ status: 'not-found' })).toBe(false);
+    expect(isExportAllowed({ status: 'mismatch' })).toBe(false);
+    expect(isExportAllowed({ status: 'error' })).toBe(false);
+    expect(isExportAllowed(null)).toBe(false);
   });
 });

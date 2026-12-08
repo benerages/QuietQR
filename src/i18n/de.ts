@@ -71,7 +71,7 @@ export const de: Messages = {
 
   // Hilfetexte
   'help.url': 'Ohne «https://» wird es automatisch ergänzt. Erlaubt sind nur http und https.',
-  'help.text': 'Wird so übernommen, wie du ihn eingibst.',
+  'help.text': 'Leerzeichen am Anfang und Ende werden entfernt, Zeilenumbrüche vereinheitlicht.',
   'help.phone': 'Am besten international, z. B. +41 79 123 45 67.',
   'help.geo': 'Dezimalgrad (WGS 84), z. B. 47.4769 und 9.4914.',
   'help.quietZone': 'Freier Rand um den Code. Nach Spezifikation mindestens 4 Module.',
@@ -101,7 +101,7 @@ export const de: Messages = {
   // Warnungen
   'warning.url.http': 'Unverschlüsselte Verbindung (http). Wenn möglich https verwenden.',
   'warning.url.idn':
-    'Die Adresse enthält internationale Zeichen und lautet technisch «{host}». Prüfe, ob das die erwartete Domain ist.',
+    'Die Adresse enthält internationale Zeichen und lautet technisch «{host}». Bitte prüfen, ob das die erwartete Domain ist.',
   'warning.wifi.ssidSpaces': 'Die SSID beginnt oder endet mit einem Leerzeichen. Stimmt das?',
   'warning.wifi.open': 'Offenes WLAN: Der Datenverkehr ist nicht verschlüsselt.',
   'warning.wifi.wpa3': 'Nicht alle Geräte erkennen reine WPA3-Codes. Bei Problemen «WPA2/WPA3 (Mischbetrieb)» wählen.',
@@ -158,7 +158,7 @@ export const de: Messages = {
   'error.logo.decode': 'Das Bild konnte nicht gelesen werden.',
 
   // Vorschau
-  'preview.empty': 'Fülle die Angaben unter «Inhalt» aus, um den QR-Code zu erzeugen.',
+  'preview.empty': 'Angaben unter «Inhalt» ausfüllen, um den QR-Code zu erzeugen.',
   'preview.invalid': 'Bitte die markierten Eingaben unter «Inhalt» prüfen.',
   'preview.info': 'Version {version} · {size} × {size} Module · Fehlerkorrektur {ecc}',
   'preview.eccBoosted': 'Die Fehlerkorrektur wurde automatisch auf {ecc} erhöht, ohne dass der Code grösser wird.',
@@ -185,7 +185,11 @@ export const de: Messages = {
   'export.unavailable': 'Der Export ist möglich, sobald ein gültiger QR-Code angezeigt wird.',
   'export.busy': 'Export wird vorbereitet …',
   'export.done': 'Datei «{file}» wurde erstellt.',
-  'export.failed': 'Der Export ist fehlgeschlagen.',
+  'export.failed.logo':
+    'Der Export ist fehlgeschlagen: Das Logo konnte nicht verarbeitet werden. Logo entfernen und erneut laden.',
+  'export.failed.render':
+    'Der Export ist fehlgeschlagen: Die Grafik konnte nicht erzeugt werden (vermutlich zu wenig Arbeitsspeicher). Kleinere PNG-Grösse wählen.',
+  'export.failed.file': 'Der Export ist fehlgeschlagen: Die Datei konnte nicht erstellt werden.',
   'verify.running': 'Rücklesetest läuft …',
   'verify.ok': 'Rücklesetest bestanden: Der Code wurde gelesen und stimmt exakt mit dem Inhalt überein.',
   'verify.notFound':
@@ -193,6 +197,8 @@ export const de: Messages = {
   'verify.mismatch': 'Achtung: Der zurückgelesene Inhalt weicht vom eingegebenen ab. Bitte nicht so verwenden.',
   'verify.unavailable':
     'Achtung: Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Der Export ist ungeprüft – den Code vor Gebrauch unbedingt mit einem Smartphone testen.',
+  'verify.error':
+    'Achtung: Beim Rücklesetest ist ein Fehler aufgetreten. Der Export bleibt gesperrt – bitte erneut versuchen oder die Gestaltung anpassen.',
   'verify.blocked': 'Der Export ist gesperrt, bis der Rücklesetest besteht.',
   'verify.suggestions': 'Vorschläge:',
   'suggest.logo': 'Logo verkleinern oder entfernen.',

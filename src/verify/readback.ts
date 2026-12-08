@@ -34,7 +34,17 @@ export type ReadbackResult =
   | { readonly status: 'ok' }
   | { readonly status: 'not-found' }
   | { readonly status: 'mismatch' }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'error' };
+
+/**
+ * Export erlaubt bei bestandener Prüfung – und, mit Warnung, wenn das Prüfmodul
+ * nicht geladen werden konnte. Unlesbare oder abweichende Codes und Fehler während
+ * der Prüfung selbst («error») bleiben gesperrt.
+ */
+export function isExportAllowed(result: ReadbackResult | null): boolean {
+  return result?.status === 'ok' || result?.status === 'unavailable';
+}
 
 let prepared: Promise<unknown> | null = null;
 let initialized = false;

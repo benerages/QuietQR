@@ -1,32 +1,16 @@
 import type { ContentType, FieldError, Message } from './types.ts';
-import { fieldError, isValidPhone, message, normalizePhone, str } from './validate.ts';
+import { phoneField, validateRequiredPhone } from './validate.ts';
 
 export const telContent: ContentType = {
   id: 'tel',
   labelKey: 'type.tel',
-  fields: [
-    {
-      name: 'number',
-      labelKey: 'field.tel.number',
-      kind: 'text',
-      required: true,
-      maxLength: 30,
-      inputMode: 'tel',
-      autocomplete: 'off',
-      helpKey: 'help.phone',
-    },
-  ],
+  fields: [phoneField('field.tel.number')],
   defaults: { number: '' },
 
   encode(values) {
     const errors: FieldError[] = [];
     const warnings: Message[] = [];
-    const raw = str(values, 'number');
-    const number = normalizePhone(raw);
-
-    if (raw === '') errors.push(fieldError('number', 'error.required'));
-    else if (!isValidPhone(number)) errors.push(fieldError('number', 'error.phone'));
-    else if (!number.startsWith('+')) warnings.push(message('warning.phone.international'));
+    const number = validateRequiredPhone(values, errors, warnings);
     if (errors.length > 0) return { ok: false, errors };
 
     const payload = `tel:${number}`;

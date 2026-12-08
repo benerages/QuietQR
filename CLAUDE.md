@@ -93,6 +93,10 @@ Lizenz: **MIT**.
   der CI geprüft (kein Docker-Daemon in der Entwicklungsumgebung).
 - **Phase 6 – Dokumentation: erledigt.** `README.md` und `SECURITY.md` (Threat-Model T1–T12,
   Restrisiken, Meldeweg über GitHub Private Vulnerability Reporting); Deployment-Checkliste in der README.
+- **Externes Review (Dez. 2026): Gruppen 1 und 2 umgesetzt.** Telefon «+41 (0)44 …», Prüffehler sperren den Export
+  (`error` statt `unavailable`), Drop neben der Ablagefläche abgefangen, Rücklese-Prüfung grosser PNG verkleinert,
+  vorkomprimierte `.gz` + `gzip_static`, `worker_connections 1024`, `LogoForm.dispose()`, Export-Fehler je Arbeitsschritt,
+  Neuberechnung pro Frame gebündelt, `npm run check`, Deduplizierungen. 283 Unit-Tests, 12 E2E (Release 0.3.5).
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`
@@ -113,13 +117,22 @@ Lizenz: **MIT**.
   ab, wenn sich der Code ändert → bei Updates prüfen). verify-dist prüft: keine CDN-Adressen, .wasm per SRI verankert.
 - CSP Phase 4: `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'` (nur die .wasm).
 - Rücklesetest: tryInvert aus (invertierte Codes gelten als unlesbar), Vergleich der Rohbytes mit UTF-8 des Inhalts.
-  Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft genau die exportierte Grafik. Bei Fehlschlag
-  deutliche Warnung + Vorschläge, und der Export ist **gesperrt**, bis der Test besteht. Lädt das Prüfmodul nicht
-  (z. B. fremde CSP), nur Warnung, Export bleibt möglich (beides Entscheid Nutzer).
+  Automatisch nach jeder Änderung (5 px/Modul); PNG-Export prüft die exportierte Grafik (ab 2048 px auf höchstens
+  1024 px verkleinert, sonst friert der Hauptthread ein). Bei Fehlschlag deutliche Warnung + Vorschläge, und der
+  Export ist **gesperrt**, bis der Test besteht. Lädt das Prüfmodul nicht (z. B. fremde CSP), nur Warnung, Export
+  bleibt möglich (beides Entscheid Nutzer). Fehler *während* der Prüfung (Rastern, Dekodieren) → Status `error`,
+  Export gesperrt. `isExportAllowed` liegt in `src/verify/readback.ts`.
+- zxing-wasm-JS bleibt im Hauptbundle (kein dynamischer Import): Ein nachgeladener Chunk liesse sich ohne Inline-Importmap
+  nicht per SRI absichern; Ersparnis nur ~25 KB.
+- Vorkomprimierung: Vite-Plugin `precompress` schreibt `.gz` (gzip -9), nginx `gzip_static on`; verify-dist prüft, dass
+  jede `.gz` exakt ihr Original enthält.
+- Tests für Browser-Code mit nachgebildeten APIs liegen in `tests/dom/` und werden über `tsconfig.json` (DOM-Typen)
+  geprüft, nicht über `tsconfig.node.json`.
 - PNG: ganzzahlige Pixel pro Modul (scharfe Kanten), Ziel 512/1024/2048/4096 px. SVG/PDF: Druckgrösse wählbar aus
   fester Liste 20–300 mm (Standard 50 mm, `src/export/print-size.ts`); Hinweis bei Modulen < 0.4 mm.
   PDF ohne Info-Dictionary/Metadaten, Logo als RGB + SMask. Dateinamen `quietqr-<typ>-<px>px.png` bzw. `quietqr-<typ>-<mm>mm.svg|pdf` (Positivliste).
-- E2E lokal mit vorinstalliertem Chromium: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e`.
+- E2E lokal: `npx playwright install chromium` (liegt in `~/.cache/ms-playwright`), dann `npm run test:e2e`; alternativ
+  `PW_CHROMIUM_PATH=/pfad/zu/chromium npm run test:e2e`.
 - Base-Images: `node:26-trixie-slim` (nur Build, `--platform=$BUILDPLATFORM` → läuft nativ) und `alpine:3.24`
   (Laufzeit), per Multi-Arch-Index-Digest gepinnt; Renovate aktualisiert.
 - Laufzeit **Alpine + nginx aus Alpine main** statt `nginxinc/nginx-unprivileged` (Entscheid Nutzer): Das
@@ -131,12 +144,16 @@ Lizenz: **MIT**.
   `noPropertyAccessFromIndexSignature`). Bewusste Ausnahmen per `biome-ignore` mit Begründung.
 - Scanner: **Grype** statt Trivy (Trivy-Actions wurden im März 2026 kompromittiert; Grype und Syft vom selben Anbieter).
   Abbruch ab «high», nur wenn eine Korrektur existiert (`only-fixed`).
-- Image: CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer), nur bei Push auf `main` (Tag
-  `edge`) und Tags `v*.*.*` (`x.y.z`, `x.y`, `latest`); immer auch `sha-<commit>`. Reihenfolge: pushen → Grype je
-  Plattform → Syft-SBOM je Plattform → `cosign sign` + `cosign attest` (keyless, Sigstore) → `cosign verify`.
-  Signatur heisst also «Scans bestanden». Build-Provenance `mode=max`. Kein Build-Cache (gegen Cache-Poisoning).
-- CI-Härtung: Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
-  keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft, cosign) als `# renovate:`-Env.
+- **Image:** CI pusht nach `ghcr.io/benerages/quietqr` (amd64 + arm64; Entscheid Nutzer) **nur bei Release-Tags**
+  `v*.*.*` (`x.y.z`, `x.y`, `latest`, `sha-<commit>`), damit `latest` in GHCR immer ganz oben steht. Reihenfolge:
+  pushen → Grype je Plattform → Syft-SBOM je Plattform → GitHub Artifact Attestations (`actions/attest-build-provenance`,
+  `actions/attest-sbom`, Sigstore keyless, `push-to-registry: false` → keine `sha256-*`-Tags in GHCR) →
+  `gh attestation verify` → SBOMs & Container-Digest automatisch ans GitHub Release anhängen. Build-Provenance `mode=max`.
+  Kein Build-Cache (gegen Cache-Poisoning). `compose.yaml` nutzt standardmässig das gepinnte GHCR-Image.
+- **Oberfläche:** Englisch (`en`) als Hauptsprache, Deutsch (`de`, Schweizer Schreibweise) als Sekundärsprache;
+  Bento-Design in Pixsheaf-Farbwelt mit In-Memory-Umschalter für Sprache (`EN`/`DE`) und Darstellung (`Light`/`Dark`).
+- **CI-Härtung:** Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
+  keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
 
 - Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein

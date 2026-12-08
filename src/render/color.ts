@@ -48,7 +48,7 @@ export interface ContrastCheck {
 
 /**
  * Schwellen: unter 3:1 sehr wahrscheinlich nicht scannbar, unter 4.5:1 riskant.
- * Massgebend bleibt der Rücklesetest (Phase 4); dies ist eine Frühwarnung.
+ * Massgebend bleibt der Rücklesetest (src/verify/); dies ist eine Frühwarnung.
  */
 export function checkContrast(foreground: string, background: string): ContrastCheck {
   const fg = parseHex(foreground) ?? { r: 0, g: 0, b: 0 };

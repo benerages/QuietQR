@@ -1,5 +1,5 @@
 import { type Locale, localeIds, localeLabels, type MessageKey, t } from '../i18n/index.ts';
-import { el } from './dom.ts';
+import { el, setPressed } from './dom.ts';
 import type { ThemeMode } from './state.ts';
 
 export interface ShellParts {
@@ -193,11 +193,7 @@ export function buildShell(parts: ShellParts): ShellHandle {
   return {
     element,
     updateTheme(theme: ThemeMode): void {
-      for (const [mode, btn] of themeButtons) {
-        const active = mode === theme;
-        btn.classList.toggle('active', active);
-        btn.setAttribute('aria-pressed', String(active));
-      }
+      for (const [mode, btn] of themeButtons) setPressed(btn, mode === theme);
     },
   };
 }

@@ -1,5 +1,5 @@
 import './styles.css';
-import { contentTypes } from './content/index.ts';
+import { type ContentResult, contentTypes } from './content/index.ts';
 import { clearLogoBitmapCache } from './export/raster.ts';
 import { type Locale, setLocale, t } from './i18n/index.ts';
 import type { Design } from './render/design.ts';
@@ -14,16 +14,21 @@ import { Preview } from './ui/preview.ts';
 import { buildShell, type ShellHandle } from './ui/shell.ts';
 import { type AppState, Store } from './ui/state.ts';
 
-/** true, solange alle Felder des aktuellen Typs noch ihre Standardwerte haben. */
-function isPristine(state: Readonly<AppState>): boolean {
-  const defaults = contentTypes[state.typeId].defaults;
-  const values = state.values[state.typeId];
-  return Object.keys(defaults).every((key) => values[key] === defaults[key]);
+/** true, wenn im aktuellen Formular mindestens ein Fehler sichtbar angezeigt wird. */
+function hasVisibleError(state: Readonly<AppState>, content: ContentResult): boolean {
+  if (content.ok) return false;
+  const touched = state.touched[state.typeId];
+  return content.errors.some((e) => (e.field === null ? touched.size > 0 : touched.has(e.field)));
 }
 
 function start(): void {
   const root = document.getElementById('app');
   if (!root) throw new Error('Wurzelelement #app fehlt.');
+
+  // Verhindert, dass eine neben der Logo-Ablagefläche fallen gelassene Datei den Browser
+  // von der Seite weg navigieren lässt (alle Eingaben im Arbeitsspeicher gingen sonst verloren).
+  window.addEventListener('dragover', (event) => event.preventDefault());
+  window.addEventListener('drop', (event) => event.preventDefault());
 
   const store = new Store();
 
@@ -31,13 +36,15 @@ function start(): void {
   let shell!: ShellHandle;
   let contentForm!: ContentForm;
   let designForm!: DesignForm;
-  let logoForm!: LogoForm;
+  let logoForm: LogoForm | null = null;
   let preview!: Preview;
   let exportPanel: ExportPanel | null = null;
 
   const mount = (locale: Locale, restoreFocus: boolean): void => {
     const previousOptions = exportPanel?.selectedOptions;
+    const previousLogoError = logoForm?.lastError ?? null;
     exportPanel?.dispose();
+    logoForm?.dispose();
 
     setLocale(locale);
     document.documentElement.lang = locale;
@@ -45,7 +52,7 @@ function start(): void {
 
     contentForm = new ContentForm(store);
     designForm = new DesignForm(store);
-    logoForm = new LogoForm(store);
+    logoForm = new LogoForm(store, previousLogoError);
     preview = new Preview();
     exportPanel = new ExportPanel(previousOptions);
     mountedLocale = locale;
@@ -101,7 +108,7 @@ function start(): void {
     const qr = encoded?.qr ?? null;
     contentForm.update(state, content);
     designForm.update(design, logo !== null);
-    logoForm.update(design, logo);
+    logoForm?.update(design, logo);
     preview.update({
       content,
       qr,
@@ -109,7 +116,7 @@ function start(): void {
       logo,
       requestedEcc: encoded?.requestedEcc ?? design.ecc,
       enlargedForLogo: encoded?.enlargedForLogo ?? false,
-      pristine: isPristine(state),
+      hasVisibleError: hasVisibleError(state, content),
     });
     exportPanel?.update({
       model,
@@ -121,7 +128,18 @@ function start(): void {
     });
   };
 
-  store.subscribe(render);
+  // Mehrere Änderungen innerhalb eines Frames (Einfügen, gedrückt gehaltene Taste)
+  // lösen nur eine Neuberechnung aus. Die Verzögerung beträgt höchstens einen Frame (~16 ms),
+  // ist also kürzer als jeder Klick auf einen Export-Knopf nach der letzten Eingabe.
+  let renderScheduled = false;
+  store.subscribe(() => {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    requestAnimationFrame(() => {
+      renderScheduled = false;
+      render(store.current);
+    });
+  });
   render(store.current);
 }
 

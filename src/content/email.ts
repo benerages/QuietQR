@@ -6,6 +6,9 @@ function encodeMailtoText(text: string): string {
   return encodeURIComponent(text.replace(/\n/g, '\r\n'));
 }
 
+const MAX_SUBJECT = 200;
+const MAX_BODY = 1500;
+
 export const emailContent: ContentType = {
   id: 'email',
   labelKey: 'type.email',
@@ -19,8 +22,8 @@ export const emailContent: ContentType = {
       inputMode: 'email',
       autocomplete: 'off',
     },
-    { name: 'subject', labelKey: 'field.email.subject', kind: 'text', maxLength: 200 },
-    { name: 'body', labelKey: 'field.email.body', kind: 'textarea', maxLength: 1500 },
+    { name: 'subject', labelKey: 'field.email.subject', kind: 'text', maxLength: MAX_SUBJECT },
+    { name: 'body', labelKey: 'field.email.body', kind: 'textarea', maxLength: MAX_BODY },
   ],
   defaults: { to: '', subject: '', body: '' },
 
@@ -32,8 +35,8 @@ export const emailContent: ContentType = {
 
     if (to === '') errors.push(fieldError('to', 'error.required'));
     else if (!isValidEmail(to)) errors.push(fieldError('to', 'error.email'));
-    checkText(errors, 'subject', subject, { maxLength: 200 });
-    checkText(errors, 'body', body, { maxLength: 1500, multiline: true });
+    checkText(errors, 'subject', subject, { maxLength: MAX_SUBJECT });
+    checkText(errors, 'body', body, { maxLength: MAX_BODY, multiline: true });
     if (errors.length > 0) return { ok: false, errors };
 
     const [local = '', domain = ''] = [to.slice(0, to.lastIndexOf('@')), to.slice(to.lastIndexOf('@') + 1)];

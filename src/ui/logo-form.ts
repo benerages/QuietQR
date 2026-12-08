@@ -49,8 +49,12 @@ export class LogoForm {
   private readonly sizeOutput: HTMLOutputElement;
   /** Nur das Ergebnis der zuletzt gewählten Datei übernehmen. */
   private generation = 0;
+  private errorCode: LoadError | null = null;
 
-  constructor(private readonly store: Store) {
+  constructor(
+    private readonly store: Store,
+    initialError: LoadError | null = null,
+  ) {
     const design = store.current.design;
 
     const fileInput = el('input', {
@@ -81,7 +85,9 @@ export class LogoForm {
 
     this.status = el('p', { className: 'note', attrs: { role: 'status' } });
     this.error = el('p', { className: 'field-error', attrs: { role: 'alert', hidden: true } });
-    if (store.current.logo !== null) {
+    if (initialError !== null) {
+      this.showError(initialError);
+    } else if (store.current.logo !== null) {
       this.status.textContent = t('logo.loaded', {
         width: store.current.logo.width,
         height: store.current.logo.height,
@@ -168,6 +174,14 @@ export class LogoForm {
     this.element = el('div', { className: 'logo-form' }, [dropzone, this.status, this.error, this.options]);
   }
 
+  get lastError(): LoadError | null {
+    return this.errorCode;
+  }
+
+  dispose(): void {
+    this.generation++;
+  }
+
   update(design: Readonly<Design>, logo: LogoImage | null): void {
     const text = t('logo.sizeValue', { percent: design.logoArea });
     this.sizeOutput.textContent = text;
@@ -179,26 +193,28 @@ export class LogoForm {
   private async handleFile(file: File): Promise<void> {
     const generation = ++this.generation;
     this.showStatus(t('logo.loading'));
-    const result = await loadLogo(file).catch(() => ({ ok: false as const, error: 'decode' as const }));
-    if (generation !== this.generation) return; // inzwischen neue Auswahl oder entfernt
+    const result = await loadLogo(file);
+    if (generation !== this.generation) return; // inzwischen neue Auswahl, entfernt oder Sprache gewechselt
 
     if (result.ok) {
       this.store.setLogo(result.logo);
       this.showStatus(t('logo.loaded', { width: result.logo.width, height: result.logo.height }));
     } else {
-      this.showError(t(errorKeys[result.error], limits));
+      this.showError(result.error);
     }
   }
 
   private showStatus(text: string): void {
+    this.errorCode = null;
     this.status.textContent = text;
     this.error.textContent = '';
     this.error.hidden = true;
   }
 
-  private showError(text: string): void {
+  private showError(code: LoadError): void {
+    this.errorCode = code;
     this.status.textContent = '';
-    this.error.textContent = text;
+    this.error.textContent = t(errorKeys[code], limits);
     this.error.hidden = false;
   }
 }

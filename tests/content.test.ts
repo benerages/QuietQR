@@ -220,6 +220,15 @@ describe('SMS und Telefon', () => {
     expect(payload('tel', { number: '+41 71 000 00 00' })).toBe('tel:+41710000000');
   });
 
+  it('entfernt die eingeklammerte Verkehrsausscheidungsziffer «(0)» nach der Landesvorwahl', () => {
+    expect(payload('tel', { number: '+41 (0)44 123 45 67' })).toBe('tel:+41441234567');
+    expect(payload('tel', { number: '+49 (0) 30 1234567' })).toBe('tel:+49301234567');
+    expect(payload('sms', { number: '+41(0)79 123 45 67', message: '' })).toBe('sms:+41791234567');
+    // Nationale Schreibweise und andere Klammern bleiben unverändert.
+    expect(payload('tel', { number: '(044) 123 45 67' })).toBe('tel:0441234567');
+    expect(payload('tel', { number: '+41 (79) 123 45 67' })).toBe('tel:+41791234567');
+  });
+
   it('warnt ohne Ländervorwahl', () => {
     const result = encode('tel', { number: '079 123 45 67' });
     expect(result.ok && result.warnings.map((w) => w.key)).toEqual(['warning.phone.international']);

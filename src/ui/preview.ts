@@ -14,8 +14,8 @@ export interface PreviewInput {
   /** Fehlerkorrektur nach Logo-Regel (mit Logo immer H). */
   readonly requestedEcc: EccLevel;
   readonly enlargedForLogo: boolean;
-  /** true, solange noch kein Feld ausgefüllt wurde. */
-  readonly pristine: boolean;
+  /** true, wenn im Formular mindestens ein Fehler sichtbar markiert ist. */
+  readonly hasVisibleError: boolean;
 }
 
 export class Preview {
@@ -47,9 +47,9 @@ export class Preview {
     ]);
   }
 
-  update({ content, qr, model, logo, requestedEcc, enlargedForLogo, pristine }: PreviewInput): void {
+  update({ content, qr, model, logo, requestedEcc, enlargedForLogo, hasVisibleError }: PreviewInput): void {
     if (!content.ok || qr === null) {
-      this.showEmpty(pristine ? t('preview.empty') : t('preview.invalid'));
+      this.showEmpty(hasVisibleError ? t('preview.invalid') : t('preview.empty'));
       return;
     }
     if (!qr.ok) {

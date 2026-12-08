@@ -1,36 +1,24 @@
 import type { ContentType, FieldError, Message } from './types.ts';
-import { checkText, fieldError, isValidPhone, message, normalizePhone, str } from './validate.ts';
+import { checkText, phoneField, str, validateRequiredPhone } from './validate.ts';
+
+const MAX_MESSAGE = 1000;
 
 /** SMS nach RFC 5724: sms:<Nummer>?body=<Text> */
 export const smsContent: ContentType = {
   id: 'sms',
   labelKey: 'type.sms',
   fields: [
-    {
-      name: 'number',
-      labelKey: 'field.sms.number',
-      kind: 'text',
-      required: true,
-      maxLength: 30,
-      inputMode: 'tel',
-      autocomplete: 'off',
-      helpKey: 'help.phone',
-    },
-    { name: 'message', labelKey: 'field.sms.message', kind: 'textarea', maxLength: 1000 },
+    phoneField('field.sms.number'),
+    { name: 'message', labelKey: 'field.sms.message', kind: 'textarea', maxLength: MAX_MESSAGE },
   ],
   defaults: { number: '', message: '' },
 
   encode(values) {
     const errors: FieldError[] = [];
     const warnings: Message[] = [];
-    const raw = str(values, 'number');
+    const number = validateRequiredPhone(values, errors, warnings);
     const text = str(values, 'message');
-    const number = normalizePhone(raw);
-
-    if (raw === '') errors.push(fieldError('number', 'error.required'));
-    else if (!isValidPhone(number)) errors.push(fieldError('number', 'error.phone'));
-    else if (!number.startsWith('+')) warnings.push(message('warning.phone.international'));
-    checkText(errors, 'message', text, { maxLength: 1000, multiline: true });
+    checkText(errors, 'message', text, { maxLength: MAX_MESSAGE, multiline: true });
     if (errors.length > 0) return { ok: false, errors };
 
     const payload = `sms:${number}${text !== '' ? `?body=${encodeURIComponent(text)}` : ''}`;

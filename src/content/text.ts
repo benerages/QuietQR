@@ -3,6 +3,7 @@ import { checkText, fieldError, isAllowedScheme, schemeOf, str } from './validat
 
 /** Schemas, die auch mit Leerzeichen nach dem Doppelpunkt gefährlich sind. */
 const dangerousSchemes = new Set(['javascript', 'vbscript', 'data', 'file', 'blob']);
+const MAX_TEXT = 3000;
 
 export const textContent: ContentType = {
   id: 'text',
@@ -13,7 +14,7 @@ export const textContent: ContentType = {
       labelKey: 'field.text',
       kind: 'textarea',
       required: true,
-      maxLength: 3000,
+      maxLength: MAX_TEXT,
       helpKey: 'help.text',
     },
   ],
@@ -22,7 +23,7 @@ export const textContent: ContentType = {
   encode(values) {
     const text = str(values, 'text');
     const errors: FieldError[] = [];
-    checkText(errors, 'text', text, { required: true, maxLength: 3000, multiline: true });
+    checkText(errors, 'text', text, { required: true, maxLength: MAX_TEXT, multiline: true });
     if (errors.length > 0) return { ok: false, errors };
 
     // Ein Freitext, der wie ein «Schema:…»-Ausdruck beginnt, würde von Scannern

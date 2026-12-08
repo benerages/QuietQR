@@ -64,7 +64,7 @@ response as soon as possible; fixes are released as a new image and noted in the
 | T4 | Generated code decodes to something else, or not at all | Every code is decoded again in the browser (zxing-wasm) and compared byte by byte with the intended content; on failure the export is blocked; contrast and inversion warnings; logo size limited by the error-correction budget |
 | T5 | Deceptive or dangerous content in the code | Scheme allowlist (`https`, `http`, `mailto`, `tel`, `sms`, `geo`, `WIFI`); control and bidi characters rejected; warning for internationalised domain names (shows the punycode form); spec-compliant escaping for Wi-Fi and vCard |
 | T6 | Exported files leak information | PDF without info dictionary or metadata; PNG/SVG generated from scratch; file names from a fixed pattern and character allowlist, never from the content |
-| T7 | Manipulated files on the way (proxy, cache, compromised mirror) | SRI on scripts, styles and the `.wasm` file; `verify-dist` fails the build on inline scripts, external resources or missing hashes |
+| T7 | Manipulated files on the way (proxy, cache, compromised mirror) | SRI on scripts, styles and the `.wasm` file; `verify-dist` fails the build on inline scripts, external resources, missing hashes or `.gz` files that differ from their originals |
 | T8 | Compromised dependency or build step | Minimal dependencies, exact versions, lockfile, install scripts disabled; decoder `.wasm` self-hosted with SRI (the default CDN download is removed from the bundle, and the build fails if that code changes); registry signatures checked; actions pinned by SHA; Renovate waiting period; least-privilege workflow permissions; no build cache shared between jobs |
 | T9 | Tampered or unverified image deployed | Release images are attested keyless via Sigstore (GitHub Artifact Attestations for SLSA build provenance and SPDX SBOMs) only after the vulnerability scan passes; deploy by verified digest |
 | T10 | Container compromise or breakout | Non-root, read-only, all capabilities dropped, `no-new-privileges`, `noexec` tmpfs, resource limits, no egress (internal network), no shell-based entrypoint scripts |
@@ -82,7 +82,10 @@ response as soon as possible; fixes are released as a new image and noted in the
   removes that central pattern (leaving the remaining alignment patterns intact). Test important codes with real
   devices, especially when printing on curved surfaces.
 - **Readback can be unavailable.** If the decoder cannot be loaded (for example because a proxy changed the CSP or
-  blocked the `.wasm` file), export is allowed with a warning and the code is unverified.
+  blocked the `.wasm` file), export is allowed with a warning and the code is unverified. Errors *during* the check
+  (rasterizing or decoding) keep export blocked.
+- **Large PNG exports are checked downscaled.** For 2048 and 4096 px exports, the readback runs on a copy reduced to
+  at most 1024 px to keep the page responsive; the exported file itself is unchanged.
 - **The reverse proxy is outside this project.** TLS, HSTS, access control and its logs (which contain IP addresses
   and paths, but no user content) depend on your configuration. A proxy that adds or replaces headers can weaken
   the policy.

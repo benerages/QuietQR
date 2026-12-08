@@ -1,6 +1,6 @@
 import { type ContentResult, type ContentTypeId, contentTypeIds, contentTypes } from '../content/index.ts';
 import { t } from '../i18n/index.ts';
-import { el, replaceChildren } from './dom.ts';
+import { el, replaceChildren, setPressed } from './dom.ts';
 import { createField, type FieldControl } from './fields.ts';
 import type { AppState, Store } from './state.ts';
 
@@ -42,11 +42,7 @@ export class ContentForm {
   }
 
   update(state: Readonly<AppState>, result: ContentResult): void {
-    for (const [id, btn] of this.typeButtons) {
-      const active = id === state.typeId;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
+    for (const [id, btn] of this.typeButtons) setPressed(btn, id === state.typeId);
     if (this.renderedType !== state.typeId) this.rebuild(state);
 
     const values = state.values[state.typeId];

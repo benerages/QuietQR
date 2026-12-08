@@ -11,7 +11,7 @@ import {
   QUIET_ZONE_MAX,
   QUIET_ZONE_MIN,
 } from '../render/design.ts';
-import { el, replaceChildren, setAttributes } from './dom.ts';
+import { el, replaceChildren, setAttributes, setPressed } from './dom.ts';
 import type { Store } from './state.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -265,16 +265,8 @@ export class DesignForm {
     this.fgHex.textContent = design.foreground;
     this.bgHex.textContent = design.background;
 
-    for (const [shape, btn] of this.moduleButtons) {
-      const active = shape === design.moduleShape;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
-    for (const [shape, btn] of this.finderButtons) {
-      const active = shape === design.finderShape;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
+    for (const [shape, btn] of this.moduleButtons) setPressed(btn, shape === design.moduleShape);
+    for (const [shape, btn] of this.finderButtons) setPressed(btn, shape === design.finderShape);
 
     // Mit Logo gilt immer H; die eigene Wahl bleibt erhalten und gilt wieder ohne Logo.
     this.eccSelect.disabled = hasLogo;

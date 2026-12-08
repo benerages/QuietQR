@@ -9,20 +9,31 @@ function detectTheme(): ThemeMode {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Interner veränderbarer Zustand; nach aussen nur schreibgeschützt sichtbar. */
+interface MutableAppState {
+  locale: Locale;
+  theme: ThemeMode;
+  typeId: ContentTypeId;
+  values: Record<ContentTypeId, Record<string, FieldValue>>;
+  touched: Record<ContentTypeId, Set<string>>;
+  design: Design;
+  logo: LogoImage | null;
+}
+
 /**
  * Anwendungszustand – nur im Arbeitsspeicher. Es wird nichts in
  * localStorage, Cookies, URL oder sonstwo abgelegt.
  */
 export interface AppState {
-  locale: Locale;
-  theme: ThemeMode;
-  typeId: ContentTypeId;
-  values: Record<ContentTypeId, Record<string, FieldValue>>;
+  readonly locale: Locale;
+  readonly theme: ThemeMode;
+  readonly typeId: ContentTypeId;
+  readonly values: Readonly<Record<ContentTypeId, Readonly<Record<string, FieldValue>>>>;
   /** Felder, mit denen schon interagiert wurde (erst dann Fehler anzeigen). */
-  touched: Record<ContentTypeId, Set<string>>;
-  design: Design;
+  readonly touched: Readonly<Record<ContentTypeId, ReadonlySet<string>>>;
+  readonly design: Readonly<Design>;
   /** Normalisiertes Logo (neu gerendertes PNG) oder null. */
-  logo: LogoImage | null;
+  readonly logo: LogoImage | null;
 }
 
 function initialValues(): Record<ContentTypeId, Record<string, FieldValue>> {
@@ -37,10 +48,10 @@ function initialTouched(): Record<ContentTypeId, Set<string>> {
   return result;
 }
 
-type Listener = (state: Readonly<AppState>) => void;
+type Listener = (state: AppState) => void;
 
 export class Store {
-  private readonly state: AppState = {
+  private readonly state: MutableAppState = {
     locale: defaultLocale,
     theme: detectTheme(),
     typeId: 'url',
@@ -52,7 +63,7 @@ export class Store {
 
   private readonly listeners = new Set<Listener>();
 
-  get current(): Readonly<AppState> {
+  get current(): AppState {
     return this.state;
   }
 

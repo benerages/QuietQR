@@ -170,6 +170,7 @@ npm ci --ignore-scripts
 | `npm run typecheck` | Strict TypeScript check (`src`, tooling, and E2E) |
 | `npm test` | Unit and security-baseline tests (Vitest) |
 | `npm run build` | Typecheck, production Vite build, and `scripts/verify-dist.mjs` |
+| `npm run check` | Run lint, typecheck, unit tests, and build in one command |
 | `npm run test:e2e` | Playwright E2E tests against the production build with real security headers |
 
 For E2E tests, install Chromium (`npx playwright install chromium`) or point to an existing binary with `PW_CHROMIUM_PATH=/path/to/chromium npm run test:e2e`.

@@ -1,5 +1,5 @@
 import type { MessageKey } from '../i18n/index.ts';
-import type { FieldError, FieldValue, FieldValues, Message } from './types.ts';
+import type { FieldError, FieldSpec, FieldValue, FieldValues, Message } from './types.ts';
 
 /**
  * Schemas, die überhaupt in einem QR-Code vorkommen dürfen (Positivliste).
@@ -85,13 +85,45 @@ export function checkText(
  * Telefonnummern
  * ------------------------------------------------------------------------ */
 
-/** Entfernt übliche Trennzeichen; Ergebnis ist +Ziffern oder nur Ziffern. */
+/** Entfernt übliche Trennzeichen und «(0)» nach Landesvorwahl; Ergebnis ist +Ziffern oder nur Ziffern. */
 export function normalizePhone(raw: string): string {
-  return raw.replace(/[\s\u00A0().\-/]/g, '');
+  // Internationale Schreibweise wie «+41 (0)44 …» oder «+49 (0) 30 …»:
+  // Die eingeklammerte nationale Verkehrsausscheidungsziffer «(0)» entfällt.
+  const withoutTrunk = raw.replace(/^(\+\d{1,3})[\s\u00A0-]*\(\s*0\s*\)/, '$1');
+  return withoutTrunk.replace(/[\s\u00A0().\-/]/g, '');
 }
 
 export function isValidPhone(normalized: string): boolean {
   return /^\+?[0-9]{3,20}$/.test(normalized);
+}
+
+/** Gemeinsame Felddefinition für Telefonnummern (Telefon und SMS). */
+export function phoneField(labelKey: MessageKey): FieldSpec {
+  return {
+    name: 'number',
+    labelKey,
+    kind: 'text',
+    required: true,
+    maxLength: 30,
+    inputMode: 'tel',
+    autocomplete: 'off',
+    helpKey: 'help.phone',
+  };
+}
+
+/** Prüft eine Pflicht-Telefonnummer und ergänzt ggf. Fehler bzw. Landesvorwahl-Hinweis. */
+export function validateRequiredPhone(
+  values: FieldValues,
+  errors: FieldError[],
+  warnings: Message[],
+  field = 'number',
+): string {
+  const raw = str(values, field);
+  const number = normalizePhone(raw);
+  if (raw === '') errors.push(fieldError(field, 'error.required'));
+  else if (!isValidPhone(number)) errors.push(fieldError(field, 'error.phone'));
+  else if (!number.startsWith('+')) warnings.push(message('warning.phone.international'));
+  return number;
 }
 
 /* ---------------------------------------------------------------------------

@@ -22,7 +22,7 @@ import { type MessageKey, t } from '../i18n/index.ts';
 import type { Design } from '../render/design.ts';
 import type { LogoImage, SvgModel } from '../render/svg-model.ts';
 import { ensureReader } from '../verify/load-wasm.ts';
-import { type ReadbackResult, readback } from '../verify/readback.ts';
+import { isExportAllowed, type ReadbackResult, readback } from '../verify/readback.ts';
 import { suggestions } from '../verify/suggestions.ts';
 import { el, replaceChildren } from './dom.ts';
 
@@ -31,6 +31,37 @@ const DEFAULT_PNG_TARGET = 1024;
 /** Auflösung der automatischen Prüfung (Pixel pro Modul). */
 const CHECK_PPM = 5;
 const CHECK_DELAY_MS = 250;
+/** Obergrenze der Kantenlänge für die Rücklese-Prüfung (verhindert 64-MB-Readback auf dem Hauptthread). */
+const VERIFY_MAX_SIDE = 1024;
+
+/** Skaliert sehr grosse Export-Canvases (2048/4096 px) für die Rücklese-Prüfung herunter. */
+function readPixelsForVerify(source: HTMLCanvasElement): ImageData {
+  if (source.width <= VERIFY_MAX_SIDE && source.height <= VERIFY_MAX_SIDE) return canvasPixels(source);
+  const scale = VERIFY_MAX_SIDE / Math.max(source.width, source.height);
+  const sample = document.createElement('canvas');
+  sample.width = Math.max(1, Math.round(source.width * scale));
+  sample.height = Math.max(1, Math.round(source.height * scale));
+  try {
+    const ctx = sample.getContext('2d', { alpha: false });
+    if (ctx === null) throw new Error('Canvas nicht verfügbar.');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, sample.width, sample.height);
+    return ctx.getImageData(0, 0, sample.width, sample.height);
+  } finally {
+    sample.width = 0;
+    sample.height = 0;
+  }
+}
+
+/** Arbeitsschritt, in dem ein Export scheitern kann. */
+type ExportStep = 'logo' | 'render' | 'file';
+
+const exportFailureKeys: Readonly<Record<ExportStep, MessageKey>> = {
+  logo: 'export.failed.logo',
+  render: 'export.failed.render',
+  file: 'export.failed.file',
+};
 
 export interface ExportInput {
   /** null, solange kein gültiger Code vorliegt. */
@@ -40,14 +71,6 @@ export interface ExportInput {
   readonly logo: LogoImage | null;
   readonly typeId: string;
   readonly title: string;
-}
-
-/**
- * Export erlaubt bei bestandener Prüfung – und, mit Warnung, wenn das Prüfmodul
- * nicht geladen werden konnte. Unlesbare oder abweichende Codes bleiben gesperrt.
- */
-export function isExportAllowed(result: ReadbackResult | null): boolean {
-  return result?.status === 'ok' || result?.status === 'unavailable';
 }
 
 export class ExportPanel {
@@ -207,7 +230,7 @@ export class ExportPanel {
   /** Startet (oder liefert) die Prüfung für den aktuellen Stand. */
   private currentCheck(): Promise<ReadbackResult> {
     const input = this.input;
-    if (input?.model == null) return Promise.resolve({ status: 'unavailable' });
+    if (input?.model == null) return Promise.resolve({ status: 'error' });
     this.check ??= this.verify(input, CHECK_PPM);
     return this.check;
   }
@@ -217,15 +240,19 @@ export class ExportPanel {
     try {
       result = await this.currentCheck();
     } catch {
-      result = { status: 'unavailable' };
+      result = { status: 'error' };
     }
     if (generation === this.generation) this.showResult(result);
   }
 
-  /** Rastert und liest zurück. Fehler beim Laden oder Rastern → «unavailable». */
+  /**
+   * Rastert und liest zurück.
+   * Nur ein Ladefehler des WASM-Moduls liefert «unavailable» (Export mit Warnung erlaubt);
+   * Fehler beim Rastern oder Dekodieren liefern «error» (Export bleibt gesperrt).
+   */
   private async verify(input: ExportInput, ppm: number, canvas?: HTMLCanvasElement): Promise<ReadbackResult> {
     const model = input.model;
-    if (model === null) return { status: 'unavailable' };
+    if (model === null) return { status: 'error' };
     try {
       await ensureReader();
     } catch {
@@ -237,9 +264,9 @@ export class ExportPanel {
         const bitmap = input.logo ? await logoBitmap(input.logo) : null;
         target = renderCanvas(model, ppm, bitmap);
       }
-      return await readback(canvasPixels(target), input.payload);
+      return await readback(readPixelsForVerify(target), input.payload);
     } catch {
-      return { status: 'unavailable' };
+      return { status: 'error' };
     } finally {
       if (canvas === undefined && target !== undefined) {
         target.width = 0;
@@ -265,7 +292,9 @@ export class ExportPanel {
         ? 'verify.mismatch'
         : result.status === 'not-found'
           ? 'verify.notFound'
-          : 'verify.unavailable';
+          : result.status === 'unavailable'
+            ? 'verify.unavailable'
+            : 'verify.error';
     this.showAlert(key, input);
   }
 
@@ -300,6 +329,8 @@ export class ExportPanel {
     this.busy = true;
     this.updateButtons();
     this.exportStatus.textContent = t('export.busy');
+    // Arbeitsschritt für eine aussagekräftige Fehlermeldung (ohne Inhalte des Codes).
+    let step: ExportStep = 'render';
     try {
       let blob: Blob;
       let filename: string;
@@ -307,7 +338,9 @@ export class ExportPanel {
       if (format === 'png') {
         // Geprüft wird genau die Grafik, die heruntergeladen wird.
         const ppm = pixelsPerModule(model.size, Number(this.pngSize.value));
+        step = 'logo';
         const bitmap = input.logo ? await logoBitmap(input.logo) : null;
+        step = 'render';
         const canvas = renderCanvas(model, ppm, bitmap);
         try {
           result = await this.verify(input, ppm, canvas);
@@ -315,6 +348,7 @@ export class ExportPanel {
             this.block(result, generation);
             return;
           }
+          step = 'file';
           blob = await canvasToBlob(canvas, 'image/png');
         } finally {
           canvas.width = 0;
@@ -330,9 +364,12 @@ export class ExportPanel {
         }
         const sizeMm = this.selectedPrintSize();
         if (format === 'svg') {
+          step = 'file';
           blob = new Blob([svgString(model, input.title, sizeMm)], { type: 'image/svg+xml' });
         } else {
+          step = 'logo';
           const image = input.logo ? bitmapToPdfImage(await logoBitmap(input.logo)) : null;
+          step = 'file';
           blob = new Blob([(await buildPdf(model, image, sizeMm)) as BlobPart], { type: 'application/pdf' });
         }
         filename = exportFilename(input.typeId, format, sizeMm);
@@ -346,7 +383,7 @@ export class ExportPanel {
       downloadBlob(blob, filename);
       this.exportStatus.textContent = t('export.done', { file: filename });
     } catch {
-      if (generation === this.generation) this.exportStatus.textContent = t('export.failed');
+      if (generation === this.generation) this.exportStatus.textContent = t(exportFailureKeys[step]);
     } finally {
       this.busy = false;
       this.updateButtons();

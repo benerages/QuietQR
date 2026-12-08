@@ -51,3 +51,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 export function replaceChildren(container: Element, children: readonly Node[]): void {
   container.replaceChildren(...children);
 }
+
+/** Synchronisiert den aktiven Zustand eines Umschaltknopfs (CSS-Klasse und aria-pressed). */
+export function setPressed(button: HTMLButtonElement, active: boolean): void {
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', String(active));
+}

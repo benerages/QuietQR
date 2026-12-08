@@ -11,6 +11,8 @@ export function escapeVcard(value: string): string {
 }
 
 const MAX = 200;
+const MAX_POSTAL = 20;
+const MAX_WEBSITE = 500;
 
 const textField = (name: string, labelKey: FieldSpec['labelKey'], autocomplete: string): FieldSpec => ({
   name,
@@ -37,9 +39,9 @@ export const vcardContent: ContentType = {
     { ...textField('mobile', 'field.vcard.mobile', 'off'), inputMode: 'tel', maxLength: 30 },
     { ...textField('phone', 'field.vcard.phone', 'off'), inputMode: 'tel', maxLength: 30 },
     { ...textField('email', 'field.vcard.email', 'off'), inputMode: 'email', maxLength: 254 },
-    { ...textField('website', 'field.vcard.website', 'off'), inputMode: 'url', maxLength: 500 },
+    { ...textField('website', 'field.vcard.website', 'off'), inputMode: 'url', maxLength: MAX_WEBSITE },
     textField('street', 'field.vcard.street', 'off'),
-    { ...textField('postalCode', 'field.vcard.postalCode', 'off'), maxLength: 20 },
+    { ...textField('postalCode', 'field.vcard.postalCode', 'off'), maxLength: MAX_POSTAL },
     textField('city', 'field.vcard.city', 'off'),
     textField('country', 'field.vcard.country', 'off'),
   ],
@@ -73,7 +75,7 @@ export const vcardContent: ContentType = {
       country: str(values, 'country'),
     };
     for (const [name, value] of Object.entries(v)) {
-      checkText(errors, name, value, { maxLength: name === 'postalCode' ? 20 : MAX });
+      checkText(errors, name, value, { maxLength: name === 'postalCode' ? MAX_POSTAL : MAX });
     }
     if (v.firstName === '' && v.lastName === '' && v.org === '') {
       errors.push(fieldError(null, 'error.vcard.name'));
@@ -98,7 +100,7 @@ export const vcardContent: ContentType = {
     const websiteInput = str(values, 'website');
     if (websiteInput !== '') {
       const before = errors.length;
-      checkText(errors, 'website', websiteInput, { maxLength: 500 });
+      checkText(errors, 'website', websiteInput, { maxLength: MAX_WEBSITE });
       if (errors.length === before) {
         const parsed = parseWebUrl(websiteInput);
         if (parsed.ok) {

@@ -23,5 +23,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["vite.config.ts", "tests"]
+  "include": ["vite.config.ts", "tests"],
+  // Tests für Browser-Code mit nachgebildeten APIs: Typprüfung mit DOM-Typen über tsconfig.json.
+  "exclude": ["tests/dom"]
 }

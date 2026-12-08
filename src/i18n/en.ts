@@ -70,7 +70,7 @@ export const en = {
 
   // Help texts
   'help.url': 'Without "https://", it will be added automatically. Only http and https are allowed.',
-  'help.text': 'Encoded exactly as entered.',
+  'help.text': 'Leading and trailing spaces are trimmed, and line breaks are normalised.',
   'help.phone': 'Preferably international format, e.g. +41 79 123 45 67.',
   'help.geo': 'Decimal degrees (WGS 84), e.g. 47.4769 and 9.4914.',
   'help.quietZone': 'Blank margin around the code. At least 4 modules per specification.',
@@ -181,7 +181,10 @@ export const en = {
   'export.unavailable': 'Export becomes available as soon as a valid QR code is shown.',
   'export.busy': 'Preparing export …',
   'export.done': 'File "{file}" was created.',
-  'export.failed': 'Export failed.',
+  'export.failed.logo': 'Export failed: the logo could not be processed. Remove the logo and load it again.',
+  'export.failed.render':
+    'Export failed: the image could not be created (probably not enough memory). Choose a smaller PNG size.',
+  'export.failed.file': 'Export failed: the file could not be created.',
   'verify.running': 'Running readback check …',
   'verify.ok': 'Readback check passed: the code was decoded and matches the content byte for byte.',
   'verify.notFound':
@@ -189,6 +192,8 @@ export const en = {
   'verify.mismatch': 'Warning: the decoded content differs from what you entered. Do not use this code.',
   'verify.unavailable':
     'Warning: readback check unavailable (decoder module could not be loaded). Export is unverified – be sure to test the code with a smartphone before use.',
+  'verify.error':
+    'Warning: the readback check failed due to an internal error. Export is blocked – try again or adjust the design.',
   'verify.blocked': 'Export is blocked until the readback check passes.',
   'verify.suggestions': 'Suggestions:',
   'suggest.logo': 'Reduce or remove the logo.',

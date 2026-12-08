@@ -22,13 +22,23 @@ export function escapeWifi(value: string): string {
 const isSecurity = (value: unknown): value is WifiSecurity =>
   value === 'wpa2' || value === 'wpa2wpa3' || value === 'wpa3' || value === 'open';
 
+const MAX_SSID_BYTES = 32;
+const MAX_WPA3_PASSWORD = 128;
+
 const needsPassword = (values: FieldValues): boolean => values['security'] !== 'open';
 
 export const wifiContent: ContentType = {
   id: 'wifi',
   labelKey: 'type.wifi',
   fields: [
-    { name: 'ssid', labelKey: 'field.wifi.ssid', kind: 'text', required: true, maxLength: 32, autocomplete: 'off' },
+    {
+      name: 'ssid',
+      labelKey: 'field.wifi.ssid',
+      kind: 'text',
+      required: true,
+      maxLength: MAX_SSID_BYTES,
+      autocomplete: 'off',
+    },
     {
       name: 'security',
       labelKey: 'field.wifi.security',
@@ -45,7 +55,7 @@ export const wifiContent: ContentType = {
       labelKey: 'field.wifi.password',
       kind: 'password',
       required: true,
-      maxLength: 128,
+      maxLength: MAX_WPA3_PASSWORD,
       autocomplete: 'off',
       visibleWhen: needsPassword,
     },
@@ -65,7 +75,7 @@ export const wifiContent: ContentType = {
     if (ssid.length === 0) {
       errors.push(fieldError('ssid', 'error.required'));
     } else {
-      if (byteLength(ssid) > 32) errors.push(fieldError('ssid', 'error.wifi.ssidLength'));
+      if (byteLength(ssid) > MAX_SSID_BYTES) errors.push(fieldError('ssid', 'error.wifi.ssidLength'));
       if (hasControlChars(ssid)) errors.push(fieldError('ssid', 'error.controlChars'));
       if (ssid !== ssid.trim()) warnings.push(message('warning.wifi.ssidSpaces'));
     }
@@ -75,7 +85,7 @@ export const wifiContent: ContentType = {
     } else if (password.length === 0) {
       errors.push(fieldError('password', 'error.required'));
     } else if (security === 'wpa3') {
-      checkText(errors, 'password', password, { required: true, maxLength: 128 });
+      checkText(errors, 'password', password, { required: true, maxLength: MAX_WPA3_PASSWORD });
       if ([...password].length < 8) errors.push(fieldError('password', 'error.wifi.passwordWpa3'));
       warnings.push(message('warning.wifi.wpa3'));
     } else {

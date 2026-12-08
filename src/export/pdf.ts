@@ -8,7 +8,7 @@
  * - Keine Metadaten: kein Info-Dictionary, kein Producer, keine Zeitstempel,
  *   keine Inhalte des QR-Codes als Text.
  */
-import type { SvgModel } from '../render/svg-model.ts';
+import { LOGO_PLATE_COLOR, type SvgModel } from '../render/svg-model.ts';
 import { parsePath, type Segment } from './path.ts';
 import { isPrintSize, type PrintSizeMm } from './print-size.ts';
 
@@ -107,7 +107,11 @@ export function contentStream(model: SvgModel, hasImage: boolean, sizeMm: PrintS
   if (model.logo !== null) {
     const { plate, image } = model.logo;
     if (plate !== null) {
-      ops.push('1 1 1 rg', roundedRectOperators(plate.x, plate.y, plate.width, plate.height, plate.radius), 'f');
+      ops.push(
+        rgbOperator(LOGO_PLATE_COLOR),
+        roundedRectOperators(plate.x, plate.y, plate.width, plate.height, plate.radius),
+        'f',
+      );
     }
     if (hasImage) {
       // Bildraum: Einheitsquadrat, (0,0) unten links → bei y-unten-Koordinaten spiegeln.

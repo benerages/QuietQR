@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
@@ -90,9 +92,36 @@ function productionHeaders(): Record<string, string> {
   return Object.fromEntries([...conf.matchAll(/^add_header (\S+) "([^"]+)" always;/gm)].map((m) => [m[1], m[2]]));
 }
 
+/**
+ * Erzeugt beim Build vorkomprimierte .gz-Dateien neben statischen Assets
+ * (insbesondere zxing_reader.wasm), damit nginx sie über «gzip_static on»
+ * ohne Laufzeit-CPU-Last ausliefern kann.
+ */
+function precompress(): Plugin {
+  const compressible = /\.(?:js|css|html|svg|wasm)$/;
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const full = join(dir, name);
+      return statSync(full).isDirectory() ? walk(full) : [full];
+    });
+  return {
+    name: 'local:precompress',
+    apply: 'build',
+    closeBundle() {
+      for (const file of walk('dist')) {
+        if (!compressible.test(file)) continue;
+        const raw = readFileSync(file);
+        if (raw.length < 512) continue;
+        const gz = gzipSync(raw, { level: 9 });
+        if (gz.length < raw.length) writeFileSync(`${file}.gz`, gz);
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: '/',
-  plugins: [zxingWithoutCdn(), subresourceIntegrity()],
+  plugins: [zxingWithoutCdn(), subresourceIntegrity(), precompress()],
   define: {
     __ZXING_WASM_SRI__: JSON.stringify(zxingWasmIntegrity()),
     __APP_VERSION__: JSON.stringify(appVersion()),
