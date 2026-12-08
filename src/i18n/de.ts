@@ -75,6 +75,7 @@ export const de: Messages = {
   'help.phone': 'Am besten international, z. B. +41 79 123 45 67.',
   'help.geo': 'Dezimalgrad (WGS 84), z. B. 47.4769 und 9.4914.',
   'help.quietZone': 'Freier Rand um den Code. Nach Spezifikation mindestens 4 Module.',
+  'help.ecc': 'Wird automatisch erhöht, wenn das ohne grösseren Code möglich ist.',
 
   // Fehler
   'error.required': 'Pflichtfeld.',
@@ -113,7 +114,7 @@ export const de: Messages = {
   'design.swapColors': 'Farben tauschen',
   'design.moduleShape': 'Modulform',
   'design.finderShape': 'Positionsmarker',
-  'design.ecc': 'Fehlerkorrektur',
+  'design.ecc': 'Mindest-Fehlerkorrektur',
   'design.quietZone': 'Ruhezone (Module)',
   'option.module.square': 'Eckig',
   'option.module.rounded': 'Abgerundet',
@@ -161,7 +162,7 @@ export const de: Messages = {
   'preview.empty': 'Angaben unter «Inhalt» ausfüllen, um den QR-Code zu erzeugen.',
   'preview.invalid': 'Bitte die markierten Eingaben unter «Inhalt» prüfen.',
   'preview.info': 'Version {version} · {size} × {size} Module · Fehlerkorrektur {ecc}',
-  'preview.eccBoosted': 'Die Fehlerkorrektur wurde automatisch auf {ecc} erhöht, ohne dass der Code grösser wird.',
+  'preview.infoRaised': 'Version {version} · {size} × {size} Module · Fehlerkorrektur {ecc} (gewählt: {requested})',
   'preview.logo.reduced':
     'Das Logo wurde auf {percent} % der Codefläche verkleinert, damit genügend Reserve für die Fehlerkorrektur bleibt.',
   'preview.logo.noSpace':

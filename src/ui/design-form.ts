@@ -77,12 +77,8 @@ function finderIcon(shape: FinderShape): SVGElement {
   return svg;
 }
 
-function field(id: string, labelKey: MessageKey, control: HTMLElement, help?: HTMLElement): HTMLElement {
-  return el('div', { className: 'field' }, [
-    el('label', { text: t(labelKey), attrs: { for: id } }),
-    control,
-    ...(help ? [help] : []),
-  ]);
+function field(id: string, labelKey: MessageKey, control: HTMLElement, ...help: HTMLElement[]): HTMLElement {
+  return el('div', { className: 'field' }, [el('label', { text: t(labelKey), attrs: { for: id } }), control, ...help]);
 }
 
 function selectOf<T extends string>(
@@ -116,6 +112,7 @@ export class DesignForm {
   private readonly contrastStatus: HTMLElement;
   private readonly eccSelect: HTMLSelectElement;
   private readonly eccNote: HTMLElement;
+  private readonly eccHelp: HTMLElement;
 
   constructor(store: Store) {
     const design = store.current.design;
@@ -221,6 +218,8 @@ export class DesignForm {
       text: t('logo.eccNote'),
       attrs: { id: 'design-ecc-note', hidden: true },
     });
+    // Die Wahl ist eine Mindeststufe: qrcodegen erhöht sie, wenn das ohne grössere Version geht.
+    this.eccHelp = el('p', { className: 'field-help', text: t('help.ecc'), attrs: { id: 'design-ecc-help' } });
 
     this.element = el('div', { className: 'design-form' }, [
       el('div', { className: 'color-strip' }, [fg.container, swapButton, bg.container]),
@@ -248,7 +247,7 @@ export class DesignForm {
         ),
       ]),
       el('div', { className: 'field-grid' }, [
-        field('design-ecc', 'design.ecc', this.eccSelect, this.eccNote),
+        field('design-ecc', 'design.ecc', this.eccSelect, this.eccHelp, this.eccNote),
         field(
           'design-quiet-zone',
           'design.quietZone',
@@ -272,7 +271,8 @@ export class DesignForm {
     this.eccSelect.disabled = hasLogo;
     this.eccSelect.value = hasLogo ? 'H' : design.ecc;
     this.eccNote.hidden = !hasLogo;
-    setAttributes(this.eccSelect, { 'aria-describedby': hasLogo ? 'design-ecc-note' : undefined });
+    this.eccHelp.hidden = hasLogo;
+    setAttributes(this.eccSelect, { 'aria-describedby': hasLogo ? 'design-ecc-note' : 'design-ecc-help' });
 
     const check = checkContrast(design.foreground, design.background);
     replaceChildren(

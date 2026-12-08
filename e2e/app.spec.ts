@@ -320,3 +320,16 @@ test('Typwechsel mit fokussiertem Feld markiert das gleichnamige Feld des neuen 
   await page.waitForTimeout(100);
   await expect(page.locator('.field-error:not([hidden])')).toHaveCount(0);
 });
+
+test('Fehlerkorrektur: Wahl ist Mindeststufe, Anhebung nur in der Infozeile', async ({ page }) => {
+  await expect(page.locator('label[for=design-ecc]')).toHaveText('Minimum error correction');
+  await expect(page.locator('#design-ecc-help')).toBeVisible();
+  // Kurzer Inhalt: M wird ohne grösseren Code auf Q angehoben.
+  await page.fill('#f-url-url', 'https://example.ch/');
+  await expect(page.locator('.preview-info')).toContainText('Error correction Q (selected: M)');
+  await expect(page.locator('.preview')).not.toContainText('automatically raised');
+  // Gewählte Stufe passt genau: keine Angabe «selected».
+  await page.selectOption('#design-ecc', 'H');
+  await expect(page.locator('.preview-info')).toContainText('Error correction H');
+  await expect(page.locator('.preview-info')).not.toContainText('selected');
+});

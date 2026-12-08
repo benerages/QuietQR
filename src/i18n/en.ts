@@ -74,6 +74,7 @@ export const en = {
   'help.phone': 'Preferably international format, e.g. +41 79 123 45 67.',
   'help.geo': 'Decimal degrees (WGS 84), e.g. 47.4769 and 9.4914.',
   'help.quietZone': 'Blank margin around the code. At least 4 modules per specification.',
+  'help.ecc': 'Raised automatically when this is possible without making the code larger.',
 
   // Errors
   'error.required': 'Required field.',
@@ -111,7 +112,7 @@ export const en = {
   'design.swapColors': 'Swap colours',
   'design.moduleShape': 'Module shape',
   'design.finderShape': 'Finder patterns',
-  'design.ecc': 'Error correction',
+  'design.ecc': 'Minimum error correction',
   'design.quietZone': 'Quiet zone (modules)',
   'option.module.square': 'Square',
   'option.module.rounded': 'Rounded',
@@ -158,7 +159,7 @@ export const en = {
   'preview.empty': 'Fill in the details under "Content" to generate the QR code.',
   'preview.invalid': 'Please check the highlighted inputs under "Content".',
   'preview.info': 'Version {version} · {size} × {size} modules · Error correction {ecc}',
-  'preview.eccBoosted': 'Error correction was automatically raised to {ecc} without increasing the code size.',
+  'preview.infoRaised': 'Version {version} · {size} × {size} modules · Error correction {ecc} (selected: {requested})',
   'preview.logo.reduced':
     'The logo was reduced to {percent} % of the code area to preserve sufficient error-correction headroom.',
   'preview.logo.noSpace': 'There is not enough room for a logo without risking readability. It is not displayed.',

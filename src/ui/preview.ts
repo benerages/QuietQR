@@ -76,10 +76,15 @@ export class Preview {
     this.frame.classList.remove('empty');
     this.status.textContent = '';
     this.status.classList.remove('error');
-    this.info.textContent = t('preview.info', { version: matrix.version, size: matrix.size, ecc: matrix.ecc });
+    // Eine höhere Stufe als gewählt ist der Normalfall (gratis, gleiche Grösse) und erscheint
+    // deshalb nur in der Infozeile, nicht als eigener Hinweis.
+    const info = { version: matrix.version, size: matrix.size, ecc: matrix.ecc };
+    this.info.textContent =
+      matrix.ecc === requestedEcc
+        ? t('preview.info', info)
+        : t('preview.infoRaised', { ...info, requested: requestedEcc });
 
     const notes = content.warnings.map((w) => t(w.key, w.params));
-    if (matrix.ecc !== requestedEcc) notes.unshift(t('preview.eccBoosted', { ecc: matrix.ecc }));
     if (logo !== null) {
       if (model.logo === null) notes.unshift(t('preview.logo.noSpace'));
       else if (model.logo.reduced) {
