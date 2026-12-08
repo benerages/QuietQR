@@ -97,6 +97,8 @@ Lizenz: **MIT**.
   (`error` statt `unavailable`), Drop neben der Ablagefläche abgefangen, Rücklese-Prüfung grosser PNG verkleinert,
   vorkomprimierte `.gz` + `gzip_static`, `worker_connections 1024`, `LogoForm.dispose()`, Export-Fehler je Arbeitsschritt,
   Neuberechnung pro Frame gebündelt, `npm run check`, Deduplizierungen. 283 Unit-Tests, 12 E2E (Release 0.3.5).
+- **0.3.6:** `setValue`/`touch` im Store tragen den Inhaltstyp des Formulars (sonst markierte ein verspätetes «blur» beim
+  Typwechsel SMS↔Telefon das gleichnamige Feld `number` des neuen Typs). Regressionstest im E2E. 13 E2E.
 
 ## Getroffene Entscheide
 - CSP enger als gefordert: `default-src 'none'` plus Trusted Types. Neue Quellen (z. B. `blob:`/`data:`

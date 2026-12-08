@@ -298,3 +298,25 @@ test('Sprachumschaltung: Englisch Standard, Deutsch wählbar unter Erhalt der Ei
   await page.click('#theme-light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
+
+test('Typwechsel mit fokussiertem Feld markiert das gleichnamige Feld des neuen Typs nicht', async ({ page }) => {
+  // Safari/iOS: Ein angetippter Knopf erhält keinen Fokus; das Eingabefeld wird erst beim
+  // Neuaufbau entfernt und löst dann «blur» aus. SMS und Telefon teilen den Feldnamen «number».
+  const switchKeepingFocus = (id: string) =>
+    page.evaluate((target) => (document.getElementById(target) as HTMLButtonElement).click(), id);
+
+  await page.click('#type-sms');
+  await page.focus('#f-sms-number');
+  await page.keyboard.type('+41 79 123 45 67');
+  await switchKeepingFocus('type-tel');
+  await expect(page.locator('#f-tel-number')).toBeVisible();
+  await page.waitForTimeout(100);
+  await expect(page.locator('#f-tel-number')).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('.field-error:not([hidden])')).toHaveCount(0);
+
+  await page.focus('#f-tel-number');
+  await switchKeepingFocus('type-sms');
+  await expect(page.locator('#f-sms-number')).toHaveValue('+41 79 123 45 67');
+  await page.waitForTimeout(100);
+  await expect(page.locator('.field-error:not([hidden])')).toHaveCount(0);
+});

@@ -66,8 +66,8 @@ export class ContentForm {
     const values = state.values[state.typeId];
     this.controls = type.fields.map((spec) =>
       createField(`f-${type.id}`, spec, values[spec.name] ?? '', {
-        onInput: (name, value) => this.store.setValue(name, value),
-        onBlur: (name) => this.store.touch(name),
+        onInput: (name, value) => this.store.setValue(type.id, name, value),
+        onBlur: (name) => this.store.touch(type.id, name),
       }),
     );
     replaceChildren(

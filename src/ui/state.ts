@@ -88,14 +88,19 @@ export class Store {
     this.emit();
   }
 
-  setValue(name: string, value: FieldValue): void {
-    this.state.values[this.state.typeId][name] = value;
-    this.state.touched[this.state.typeId].add(name);
+  /**
+   * Feldänderungen tragen den Typ ihres Formulars mit. Ein Ereignis, das erst nach einem
+   * Typwechsel eintrifft (z. B. «blur» beim Entfernen eines fokussierten Felds), darf nicht
+   * das gleichnamige Feld des neuen Typs markieren (SMS und Telefon teilen «number»).
+   */
+  setValue(typeId: ContentTypeId, name: string, value: FieldValue): void {
+    this.state.values[typeId][name] = value;
+    this.state.touched[typeId].add(name);
     this.emit();
   }
 
-  touch(name: string): void {
-    const touched = this.state.touched[this.state.typeId];
+  touch(typeId: ContentTypeId, name: string): void {
+    const touched = this.state.touched[typeId];
     if (touched.has(name)) return;
     touched.add(name);
     this.emit();
