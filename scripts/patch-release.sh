@@ -7,8 +7,9 @@
 #   b) das veröffentlichte Image Schwachstellen ab SEVERITY hat, für die es eine Korrektur
 #      gibt (ein Neubau holt sie über «apk upgrade», auch ohne Commit).
 # Änderungen von Personen (Funktionen, Korrekturen) wählen ihre Version selbst: Liegen
-# solche seit dem letzten Tag vor, wird nichts veröffentlicht. Reine Doku-Commits (*.md)
-# sowie die Release- und Pin-Commits zählen nicht.
+# solche seit dem letzten Tag vor, wird nichts veröffentlicht. Commits, die das Image nicht
+# berühren (Doku *.md, Workflows, renovate.json, Release-Skripte), sowie die Release- und
+# Pin-Commits zählen nicht.
 #
 # Ablauf: package.json/package-lock.json per API-Commit auf main hochzählen («Release x.y.z»),
 # annotierten Tag mit den Release-Notes setzen, ci.yml auf dem Tag starten (ein mit
@@ -65,6 +66,7 @@ if [[ $pkg_version != "$version" ]]; then
 fi
 
 # Commits seit dem letzten Tag einordnen.
+not_in_image='(\.md$|^\.github/|^renovate\.json$|^scripts/(patch-release|release-notes)\.sh$)'
 updates=()
 docs=()
 manual=()
@@ -78,7 +80,7 @@ while IFS=$'\t' read -r commit author subject; do
   fi
   if [[ $author == 'renovate[bot]' ]]; then
     updates+=("$subject")
-  elif only_files "$commit" '\.md$'; then
+  elif only_files "$commit" "$not_in_image"; then
     docs+=("$subject")
   else
     manual+=("$subject")
@@ -159,7 +161,7 @@ if [[ ${#updates[@]} -gt 0 ]]; then
   body+=$(printf -- '- %s\n' "${updates[@]}")$'\n'
 fi
 if [[ ${#docs[@]} -gt 0 ]]; then
-  body+=$'\n'"### Documentation"$'\n\n'
+  body+=$'\n'"### Documentation and CI"$'\n\n'
   body+=$(printf -- '- %s\n' "${docs[@]}")$'\n'
 fi
 

@@ -103,7 +103,7 @@ Lizenz: **MIT**.
   erscheint nur noch in der Infozeile («… Q (gewählt: M)»), nicht mehr als eigener Hinweis (Entscheid Nutzer). 14 E2E.
 - **Automatische Patch-Releases** (wie Pixsheaf, angepasst): `.github/workflows/patch-release.yml` + `scripts/patch-release.sh`,
   montags 05:17 UTC nach dem geplanten CI-Lauf. Release nur, wenn seit dem letzten Tag ausschliesslich Renovate-Commits
-  (Autor `renovate[bot]`) bzw. reine Doku-Commits vorliegen **oder** das veröffentlichte Image Grype-Befunde ab «high» mit
+  (Autor `renovate[bot]`) bzw. Commits ausserhalb des Images (Doku, `.github/`, `renovate.json`, Release-Skripte) vorliegen **oder** das veröffentlichte Image Grype-Befunde ab «high» mit
   Korrektur hat (Neubau holt sie per `apk upgrade`), und alle Check-Runs auf dem Kopf-Commit grün sind. Commits von Personen
   → nie automatisch (mit offenen Schwachstellen schlägt der Lauf fehl, damit GitHub benachrichtigt). Ablauf per API ohne
   Git-Zugangsdaten: Commit «Release x.y.z» auf main, annotierter Tag (Text nach der ersten Zeile = Release-Notes),
