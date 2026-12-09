@@ -16,6 +16,9 @@ response as soon as possible; fixes are released as a new image and noted in the
 | latest release (`latest`, `x.y.z`) | yes |
 | older releases | no – update to the latest release |
 
+A weekly job checks the published image with Grype. If a rebuild would fix a vulnerability rated high or above, or if
+main contains only dependency updates, it releases a new patch version automatically (only with all checks green).
+
 ## Security design in brief
 
 - **No backend.** The server delivers static files only and accepts no data: only `GET`/`HEAD`, request bodies

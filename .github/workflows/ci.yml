@@ -5,7 +5,10 @@
 # - image:   Image bauen (amd64) und mit Grype scannen – auch für Pull Requests und main
 # - publish: nur bei Release-Tags v*.*.*: Multi-Arch-Image nach GHCR (latest, x.y.z, x.y),
 #            erneuter Grype-Scan je Plattform, SBOM (Syft), GitHub Artifact Attestations
-#            (Sigstore keyless, ohne sha256-*-Tags in GHCR) und Release-Assets
+#            (Sigstore keyless, ohne sha256-*-Tags in GHCR), Release mit Notes und Assets,
+#            danach compose.yaml auf main auf den neuen Digest pinnen. Auch per workflow_dispatch
+#            auf einem Tag (so startet patch-release.yml das Release, weil ein mit GITHUB_TOKEN
+#            erstellter Tag keinen Workflow auslöst).
 #
 # Härtung: Actions per Commit-SHA gepinnt (Renovate aktualisiert sie),
 # Standardrechte leer, jedes Job nur die nötigen permissions, keine
@@ -188,17 +191,19 @@ jobs:
   publish:
     name: Veröffentlichen, attestieren, SBOM
     needs: [check, e2e, image]
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
-      contents: write # Quelltext auschecken, SBOM-Assets und Digest ans GitHub Release hängen
+      contents: write # Quelltext auschecken, Release mit SBOM-Assets und Digest, compose.yaml auf main pinnen
       packages: write # Multi-Arch-Image nach GHCR pushen
       id-token: write # OIDC-Token für Sigstore-keyless-Attestierungen
       attestations: write # Build-Provenance und SBOM-Attestierungen bei GitHub ablegen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Volle Historie für die Commit-Liste in den Release-Notes.
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -303,15 +308,23 @@ jobs:
           gh attestation verify "oci://${IMAGE}@${DIGEST}" --owner benerages > /dev/null
           echo "Attestiert: ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: SBOM-Assets und Container-Digest ans GitHub Release hängen
+      - name: Create the GitHub release with notes, SBOMs, and digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --title "QuietQR ${version}" --generate-notes
+            # Nachricht des annotierten Tags über die API (der Checkout kann ihn als leichtgewichtigen Tag anlegen).
+            ref=$(gh api "repos/${REPO}/git/ref/tags/${TAG}")
+            TAG_MESSAGE=""
+            if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+              TAG_MESSAGE=$(gh api "repos/${REPO}/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message)
+            fi
+            TAG_MESSAGE="$TAG_MESSAGE" bash scripts/release-notes.sh "$TAG" > release-notes.md
+            gh release create "$TAG" --verify-tag --title "QuietQR ${version}" --notes-file release-notes.md
           fi
           gh release upload "$TAG" sbom-amd64.spdx.json sbom-arm64.spdx.json --clobber
           body=$(gh release view "$TAG" --json body --jq '.body')
@@ -326,6 +339,40 @@ jobs:
             } > release-notes.md
             gh release edit "$TAG" --notes-file release-notes.md
           fi
+
+      # Über die Contents-API (keine Git-Zugangsdaten im Runner). Nur vorwärts: Ein älteres
+      # Release ersetzt den Pin nicht.
+      - name: Pin compose.yaml on main to the verified digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          file=$(gh api "repos/${REPO}/contents/compose.yaml?ref=main")
+          jq -r .content <<<"$file" | base64 -d > compose.main.yaml
+          line='^    image: ghcr\.io/benerages/quietqr:([0-9]+\.[0-9]+\.[0-9]+)@sha256:[0-9a-f]{64}$'
+          current=$(sed -nE "s|${line}|\\1|p" compose.main.yaml)
+          if [ "$(grep -cE "$line" compose.main.yaml)" -ne 1 ]; then
+            echo "::error::compose.yaml on main has no single pinned image line"
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)" != "$version" ]; then
+            echo "compose.yaml is pinned to the newer ${current}; unchanged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sed -Ei "s|${line}|    image: ghcr.io/benerages/quietqr:${version}@${DIGEST}|" compose.main.yaml
+          grep -qxF "    image: ghcr.io/benerages/quietqr:${version}@${DIGEST}" compose.main.yaml
+          if [ "$(base64 -w0 compose.main.yaml)" = "$(jq -r .content <<<"$file" | tr -d '\n')" ]; then
+            echo "compose.yaml is already pinned to ${version}@${DIGEST}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api -X PUT "repos/${REPO}/contents/compose.yaml" \
+            -f message="Pin compose.yaml to verified ${version} GHCR image digest" \
+            -f branch=main -f sha="$(jq -r .sha <<<"$file")" \
+            -f content="$(base64 -w0 compose.main.yaml)" > /dev/null
+          echo "Pinned compose.yaml on main to ${version}@${DIGEST}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: SBOM als Artefakt ablegen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

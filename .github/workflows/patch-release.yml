@@ -1,0 +1,65 @@
+# Automatische Patch-Releases (scripts/patch-release.sh).
+#
+# Wöchentlich nach dem geplanten CI-Lauf (Montag 03:17 UTC, frischer Build und Grype-Scan
+# auf main): Liegen seit dem letzten Release nur Renovate-Updates vor oder hat das
+# veröffentlichte Image Schwachstellen ab «high» mit Korrektur, wird die Version auf main
+# hochgezählt, getaggt und ci.yml auf dem Tag gestartet (Veröffentlichung, Attestierung,
+# Release-Notes und compose.yaml-Pin wie bei einem Release von Hand). Änderungen von
+# Personen werden nie automatisch veröffentlicht.
+#
+# Von Hand (workflow_dispatch) standardmässig als Probelauf ohne Tag.
+name: patch-release
+
+on:
+  schedule:
+    # Montags 05:17 UTC.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the decision without tagging
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: patch-release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/benerages/quietqr
+  # renovate: datasource=github-releases depName=anchore/grype
+  GRYPE_VERSION: v0.122.1
+
+jobs:
+  release:
+    # Der Name wird im Skript bei der Check-Run-Prüfung ausgenommen.
+    name: Tag a patch release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # Release-Commit auf main, Tag
+      actions: write # ci.yml auf dem Tag starten
+      checks: read # Check-Runs des Kopf-Commits lesen
+      statuses: read # Commit-Status des Kopf-Commits lesen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Grype
+        id: grype
+        uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          grype-version: ${{ env.GRYPE_VERSION }}
+
+      - name: Decide, tag, and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: bash scripts/patch-release.sh

@@ -61,6 +61,8 @@ Choose **Option A** or **Option B** below, start the container, and point your r
 
 Every release image has passed Grype vulnerability scanning and is signed keyless via Sigstore using [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) (build provenance and per-platform SPDX SBOMs). The SPDX SBOM files are also attached directly to each GitHub Release.
 
+Patch releases are also cut automatically: a weekly job releases a new patch version when main contains only dependency updates since the last release, or when the published image has fixable vulnerabilities (rated high or above) that a rebuild picks up. All checks must be green. Feature and fix releases are tagged by hand.
+
 | Tag | Meaning |
 |---|---|
 | `x.y.z`, `x.y`, `latest` | Releases (git tags `vx.y.z`) |
