@@ -169,6 +169,11 @@ Lizenz: **MIT**.
 - **CI-Härtung:** Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
   keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
+- **Renovate-Automerge** (Entscheid Nutzer, Dez. 2026): Zeitfenster Sa+So ganztags (vorher «before 6am on monday» →
+  die Mend-App traf das Fenster nicht, nie ein PR), Lockfile-Pflege am 1.–3. des Monats. Minor/Patch/Pin/Digest,
+  Lockfile-Pflege und Sicherheitsupdates mergt Renovate selbst per Squash (Autor bleibt `renovate[bot]`) bei grünen
+  Checks; `platformAutomerge: false`, weil ohne Branch-Schutz GitHub sonst sofort mergen würde. Major von Hand;
+  Runner-Major (`ubuntu-XX.04`) nur nach Freigabe im Dashboard; `engines` ausgenommen (Mindestversion).
 
 - Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein
   bestimmter Reverse Proxy (Entscheid Nutzer). Code-Kommentare und Oberfläche bleiben deutsch.
@@ -184,6 +189,9 @@ Lizenz: **MIT**.
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
 - GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
+- Nach dem ersten Renovate-Automerge prüfen, ob der Montagslauf von patch-release wirklich 0.3.8 taggt und veröffentlicht
+  (Release-Pfad bisher nur im Probelauf). Branch-Schutz später nur so, dass `GITHUB_TOKEN` (Release-/Pin-Commit) weiter
+  auf main schreiben darf.
 - Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden);
   Branch-Schutz für `main` mit Pflicht-Checks.
 - Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und

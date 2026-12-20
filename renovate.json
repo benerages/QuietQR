@@ -1,25 +1,32 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "QuietQR: exakte Versionen, Actions per Commit-SHA, Base-Images per Digest, Wartefrist gegen kompromittierte Releases.",
+  "description": "QuietQR: exakte Versionen, Actions per Commit-SHA, Base-Images per Digest, Wartefrist gegen kompromittierte Releases. Nicht-Major-Updates mergt Renovate selbst, wenn alle Checks grün sind; patch-release.yml veröffentlicht sie montags.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "timezone": "Europe/Zurich",
-  "schedule": ["before 6am on monday"],
+  "schedule": ["* * * * 0,6"],
   "labels": ["dependencies"],
   "rangeStrategy": "pin",
   "ignoreScripts": true,
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "prConcurrentLimit": 5,
-  "dependencyDashboard": true,
+  "platformAutomerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
     "minimumReleaseAge": null,
-    "schedule": ["at any time"]
+    "schedule": ["at any time"],
+    "automerge": true
   },
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on the first day of the month"]
+    "schedule": ["* * 1-3 * *"],
+    "automerge": true
   },
   "customManagers": [
     {
@@ -32,6 +39,22 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Automerge für alles ausser Major-Updates, nur mit grünen Checks (platformAutomerge aus: ohne Branch-Schutz würde GitHub sonst sofort mergen). Squash: Der Commit bleibt von renovate[bot], das erkennt scripts/patch-release.sh.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "automerge": true
+    },
+    {
+      "description": "engines.node ist eine bewusste Mindestversion, keine exakte Version.",
+      "matchDepTypes": ["engines"],
+      "enabled": false
+    },
+    {
+      "description": "Runner-Hauptversion (ubuntu-XX.04) nur von Hand: PR erst nach Freigabe im Dependency Dashboard.",
+      "matchDatasources": ["github-runners"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
     {
       "description": "GitHub Actions gesammelt in einem PR.",
       "matchManagers": ["github-actions"],

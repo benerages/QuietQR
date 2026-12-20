@@ -37,7 +37,8 @@ main contains only dependency updates, it releases a new patch version automatic
   test. Exact versions, lockfile, `npm ci --ignore-scripts`. CI: lint, typecheck, tests, `npm audit`,
   `npm audit signatures`, Grype scan, Syft SBOM, Sigstore keyless build-provenance and SBOM attestations (GitHub Artifact
   Attestations). Actions and base images are pinned by commit SHA and digest; Renovate updates them after a 3-day waiting
-  period (security fixes immediately).
+  period (security fixes immediately) and merges non-major updates itself once all checks are green; major updates are
+  merged by hand.
 
 ## Threat model
 
@@ -98,6 +99,10 @@ main contains only dependency updates, it releases a new patch version automatic
 - **Third-party trust.** npm, Docker Hub base image maintainers, GitHub Actions, Grype/Syft and Sigstore are trusted
   parts of the supply chain. The scan fails only for high/critical vulnerabilities **with an available fix**;
   unfixed findings are reported but do not block.
+- **Dependency updates are merged without review.** Renovate merges minor, patch and digest updates automatically
+  when CI passes, and they are released the following Monday. A compromised release that passes the 3-day waiting
+  period, the tests, `npm audit` and the image scan would ship without a person looking at it. Install scripts stay
+  disabled, and major updates always need a manual merge.
 - **Mutable tags.** A tag such as `latest` can briefly point to an image that was pushed but not yet attested (for
   example if the post-push scan fails). Always run `gh attestation verify` and deploy by digest.
 
