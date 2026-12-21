@@ -21,14 +21,24 @@ function hasVisibleError(state: Readonly<AppState>, content: ContentResult): boo
   return content.errors.some((e) => (e.field === null ? touched.size > 0 : touched.has(e.field)));
 }
 
+/**
+ * Verhindert, dass eine neben der Logo-Ablagefläche fallen gelassene Datei (oder ein Link) den Browser
+ * von der Seite weg navigieren lässt – alle Eingaben im Arbeitsspeicher gingen sonst verloren.
+ * Text und Links in ein Textfeld zu ziehen, bleibt möglich.
+ */
+function blockStrayDrop(event: DragEvent): void {
+  const intoTextField =
+    event.target instanceof Element && event.target.matches('input[type=text], input[type=password], textarea');
+  const hasFiles = event.dataTransfer?.types.includes('Files') ?? false;
+  if (hasFiles || !intoTextField) event.preventDefault();
+}
+
 function start(): void {
   const root = document.getElementById('app');
   if (!root) throw new Error('Wurzelelement #app fehlt.');
 
-  // Verhindert, dass eine neben der Logo-Ablagefläche fallen gelassene Datei den Browser
-  // von der Seite weg navigieren lässt (alle Eingaben im Arbeitsspeicher gingen sonst verloren).
-  window.addEventListener('dragover', (event) => event.preventDefault());
-  window.addEventListener('drop', (event) => event.preventDefault());
+  window.addEventListener('dragover', blockStrayDrop);
+  window.addEventListener('drop', blockStrayDrop);
 
   const store = new Store();
 

@@ -187,6 +187,19 @@ describe('vCard', () => {
     ]);
   });
 
+  it('warnt genau einmal bei Telefonnummern ohne Landesvorwahl', () => {
+    const warnings = (values: FieldValues): string[] => {
+      const result = encode('vcard', { firstName: 'A', ...values });
+      return result.ok ? result.warnings.map((w) => w.key) : ['ungültig'];
+    };
+    expect(warnings({ mobile: '079 123 45 67', phone: '044 123 45 67' })).toEqual(['warning.phone.international']);
+    expect(warnings({ mobile: '+41 79 123 45 67' })).toEqual([]);
+    expect(warnings({ phone: '044 123 45 67', website: 'http://a.ch' })).toEqual([
+      'warning.phone.international',
+      'warning.url.http',
+    ]);
+  });
+
   it('maskiert Kommas und Semikolons in URL nicht (RFC 2426 Typ URI)', () => {
     const vcard = payload('vcard', { firstName: 'A', website: 'https://example.ch/a,b;c' });
     expect(vcard.split('\r\n')).toContain('URL:https://example.ch/a,b;c');
@@ -229,6 +242,18 @@ describe('SMS und Telefon', () => {
     expect(payload('tel', { number: '+41 (79) 123 45 67' })).toBe('tel:+41791234567');
   });
 
+  it.each([
+    ['0041 (0)44 668 18 00', '0041446681800'],
+    ['00 41 (0) 44 668 18 00', '0041446681800'],
+    ['(0041) (0)44 668 18 00', '0041446681800'],
+    ['(+41) (0)44 668 18 00', '+41446681800'],
+    ['+41.(0)44.668.18.00', '+41446681800'],
+  ])('entfernt «(0)» auch in der Schreibweise %s', (number, expected) => {
+    expect(payload('tel', { number })).toBe(`tel:${expected}`);
+    expect(payload('sms', { number })).toBe(`sms:${expected}`);
+    expect(payload('vcard', { firstName: 'A', phone: number })).toContain(`TEL;TYPE=WORK,VOICE:${expected}\r\n`);
+  });
+
   it('warnt ohne Ländervorwahl', () => {
     const result = encode('tel', { number: '079 123 45 67' });
     expect(result.ok && result.warnings.map((w) => w.key)).toEqual(['warning.phone.international']);
@@ -252,5 +277,23 @@ describe('Geo', () => {
     expect(errorKeys('geo', { lat: '0', lon: '181' })).toEqual(['error.geo.lon']);
     expect(errorKeys('geo', { lat: '1e2', lon: '0' })).toEqual(['error.geo.lat']);
     expect(errorKeys('geo', { lat: '', lon: '' })).toEqual(['error.required', 'error.required']);
+  });
+});
+
+describe('Längenlimits', () => {
+  // Das Eingabefeld kürzt nicht (kein natives maxlength): Jedes Textfeld muss zu lange Werte selbst ablehnen.
+  const textFields = Object.values(contentTypes).flatMap((type) =>
+    type.fields
+      .filter((field) => ['text', 'textarea', 'password'].includes(field.kind))
+      .map((field) => ({ type: type.id, field: field.name })),
+  );
+
+  it.each(textFields)('$type.$field: zu lange Eingabe ergibt einen Fehler am Feld', ({ type, field }) => {
+    const result = encode(type, { [field]: '1'.repeat(5000) });
+    expect(result.ok ? [] : result.errors.map((e) => e.field)).toContain(field);
+  });
+
+  it('WPA3-Passwort: zu lange Eingabe ergibt einen Fehler', () => {
+    expect(errorKeys('wifi', { ssid: 'X', security: 'wpa3', password: 'x'.repeat(129) })).toEqual(['error.tooLong']);
   });
 });

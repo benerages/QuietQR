@@ -94,9 +94,8 @@ export function createField(prefix: string, spec: FieldSpec, value: FieldValue, 
       }
     }
 
-    if (spec.maxLength !== undefined && !(input instanceof HTMLSelectElement)) {
-      input.maxLength = spec.maxLength;
-    }
+    // Bewusst kein natives maxlength: Der Browser würde eingefügten Text still kürzen, und der
+    // gekürzte Inhalt käme unbemerkt in den Code. Zu lange Eingaben meldet der Encoder.
     if (spec.required === true) input.setAttribute('aria-required', 'true');
 
     const control = extra.length > 0 ? el('div', { className: 'input-row' }, [input, ...extra]) : input;

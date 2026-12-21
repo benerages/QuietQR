@@ -26,8 +26,6 @@ export interface FieldSpec {
   readonly labelKey: MessageKey;
   readonly kind: FieldKind;
   readonly required?: boolean;
-  /** Harte Obergrenze für die Eingabe (Zeichen); die eigentliche Prüfung erfolgt im Encoder. */
-  readonly maxLength?: number;
   readonly options?: readonly SelectOption[];
   readonly helpKey?: MessageKey;
   readonly autocomplete?: string;

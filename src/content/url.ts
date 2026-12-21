@@ -12,7 +12,6 @@ export const urlContent: ContentType = {
       labelKey: 'field.url',
       kind: 'text',
       required: true,
-      maxLength: MAX_URL,
       inputMode: 'url',
       autocomplete: 'url',
       helpKey: 'help.url',

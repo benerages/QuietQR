@@ -87,9 +87,9 @@ export function checkText(
 
 /** Entfernt übliche Trennzeichen und «(0)» nach Landesvorwahl; Ergebnis ist +Ziffern oder nur Ziffern. */
 export function normalizePhone(raw: string): string {
-  // Internationale Schreibweise wie «+41 (0)44 …» oder «+49 (0) 30 …»:
+  // Internationale Schreibweise wie «+41 (0)44 …», «0041 (0)44 …» oder «(+49) (0) 30 …»:
   // Die eingeklammerte nationale Verkehrsausscheidungsziffer «(0)» entfällt.
-  const withoutTrunk = raw.replace(/^(\+\d{1,3})[\s\u00A0-]*\(\s*0\s*\)/, '$1');
+  const withoutTrunk = raw.replace(/^(\(?\s*(?:\+|00)\s*\d{1,3}\s*\)?)[\s./-]*\(\s*0\s*\)/, '$1');
   return withoutTrunk.replace(/[\s\u00A0().\-/]/g, '');
 }
 
@@ -104,7 +104,6 @@ export function phoneField(labelKey: MessageKey): FieldSpec {
     labelKey,
     kind: 'text',
     required: true,
-    maxLength: 30,
     inputMode: 'tel',
     autocomplete: 'off',
     helpKey: 'help.phone',

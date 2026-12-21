@@ -1,5 +1,14 @@
 import type { ContentType, FieldError, FieldSpec, Message } from './types.ts';
-import { checkText, fieldError, isValidEmail, isValidPhone, normalizePhone, parseWebUrl, str } from './validate.ts';
+import {
+  checkText,
+  fieldError,
+  isValidEmail,
+  isValidPhone,
+  message,
+  normalizePhone,
+  parseWebUrl,
+  str,
+} from './validate.ts';
 
 /** Maskierung von Textwerten nach RFC 2426 (vCard 3.0), Abschnitt 4. */
 export function escapeVcard(value: string): string {
@@ -18,7 +27,6 @@ const textField = (name: string, labelKey: FieldSpec['labelKey'], autocomplete: 
   name,
   labelKey,
   kind: 'text',
-  maxLength: MAX,
   autocomplete,
 });
 
@@ -36,12 +44,12 @@ export const vcardContent: ContentType = {
     textField('lastName', 'field.vcard.lastName', 'off'),
     textField('org', 'field.vcard.org', 'off'),
     textField('title', 'field.vcard.title', 'off'),
-    { ...textField('mobile', 'field.vcard.mobile', 'off'), inputMode: 'tel', maxLength: 30 },
-    { ...textField('phone', 'field.vcard.phone', 'off'), inputMode: 'tel', maxLength: 30 },
-    { ...textField('email', 'field.vcard.email', 'off'), inputMode: 'email', maxLength: 254 },
-    { ...textField('website', 'field.vcard.website', 'off'), inputMode: 'url', maxLength: MAX_WEBSITE },
+    { ...textField('mobile', 'field.vcard.mobile', 'off'), inputMode: 'tel' },
+    { ...textField('phone', 'field.vcard.phone', 'off'), inputMode: 'tel' },
+    { ...textField('email', 'field.vcard.email', 'off'), inputMode: 'email' },
+    { ...textField('website', 'field.vcard.website', 'off'), inputMode: 'url' },
     textField('street', 'field.vcard.street', 'off'),
-    { ...textField('postalCode', 'field.vcard.postalCode', 'off'), maxLength: MAX_POSTAL },
+    textField('postalCode', 'field.vcard.postalCode', 'off'),
     textField('city', 'field.vcard.city', 'off'),
     textField('country', 'field.vcard.country', 'off'),
   ],
@@ -62,7 +70,7 @@ export const vcardContent: ContentType = {
 
   encode(values) {
     const errors: FieldError[] = [];
-    let warnings: readonly Message[] = [];
+    const warnings: Message[] = [];
 
     const v = {
       firstName: str(values, 'firstName'),
@@ -92,6 +100,7 @@ export const vcardContent: ContentType = {
       if (!isValidPhone(normalized)) errors.push(fieldError(name, 'error.phone'));
       else phones.push({ name, type, value: normalized });
     }
+    if (phones.some((phone) => !phone.value.startsWith('+'))) warnings.push(message('warning.phone.international'));
 
     const email = str(values, 'email');
     if (email !== '' && !isValidEmail(email)) errors.push(fieldError('email', 'error.email'));
@@ -105,7 +114,7 @@ export const vcardContent: ContentType = {
         const parsed = parseWebUrl(websiteInput);
         if (parsed.ok) {
           website = parsed.href;
-          warnings = parsed.warnings;
+          warnings.push(...parsed.warnings);
         } else {
           errors.push(fieldError('website', parsed.key, parsed.params));
         }

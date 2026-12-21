@@ -22,13 +22,12 @@ export const geoContent: ContentType = {
   id: 'geo',
   labelKey: 'type.geo',
   fields: [
-    { name: 'lat', labelKey: 'field.geo.lat', kind: 'text', required: true, maxLength: 16, inputMode: 'decimal' },
+    { name: 'lat', labelKey: 'field.geo.lat', kind: 'text', required: true, inputMode: 'decimal' },
     {
       name: 'lon',
       labelKey: 'field.geo.lon',
       kind: 'text',
       required: true,
-      maxLength: 16,
       inputMode: 'decimal',
       helpKey: 'help.geo',
     },

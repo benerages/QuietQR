@@ -333,3 +333,93 @@ test('Fehlerkorrektur: Wahl ist Mindeststufe, Anhebung nur in der Infozeile', as
   await expect(page.locator('.preview-info')).toContainText('Error correction H');
   await expect(page.locator('.preview-info')).not.toContainText('selected');
 });
+
+test('zu lange Eingabe wird gemeldet, nicht still gekürzt', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const paste = async (selector: string, text: string) => {
+    await page.evaluate((value) => navigator.clipboard.writeText(value), text);
+    await page.focus(selector);
+    await page.keyboard.press('ControlOrMeta+V');
+  };
+
+  const url = `https://example.ch/?token=${'a'.repeat(2100)}`;
+  await paste('#f-url-url', url);
+  await expect(page.locator('#f-url-url')).toHaveValue(url);
+  await expect(page.locator('#f-url-url-error')).toHaveText('At most 2000 characters.');
+  await expect(page.locator('#export-png')).toBeDisabled();
+
+  await page.click('#type-wifi');
+  await page.fill('#f-wifi-ssid', 'Heimnetz');
+  await page.selectOption('#f-wifi-security', 'wpa3');
+  await paste('#f-wifi-password', 'x'.repeat(129));
+  await expect(page.locator('#f-wifi-password-error')).toHaveText('At most 128 characters.');
+  await expect(page.locator('#export-png')).toBeDisabled();
+});
+
+test('Text lässt sich in ein Eingabefeld ziehen', async ({ page }) => {
+  await page.locator('#content-heading').selectText();
+  await page.locator('#content-heading').dragTo(page.locator('#f-url-url'), { sourcePosition: { x: 8, y: 8 } });
+  await expect(page.locator('#f-url-url')).toHaveValue('Content');
+});
+
+test('daneben abgelegte Dateien und Links ersetzen die Seite nicht', async ({ page }) => {
+  // Liefert je Ereignis, ob das Standardverhalten des Browsers (Öffnen bzw. Einfügen) unterdrückt ist.
+  const prevented = (selector: string, kind: 'file' | 'link') =>
+    page.evaluate(
+      ([target, dragged]) => {
+        const dataTransfer = new DataTransfer();
+        if (dragged === 'file') dataTransfer.items.add(new File(['x'], 'x.txt', { type: 'text/plain' }));
+        else dataTransfer.setData('text/uri-list', 'https://example.ch/');
+        return ['dragover', 'drop'].map((type) => {
+          const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+          document.querySelector(target)?.dispatchEvent(event);
+          return event.defaultPrevented;
+        });
+      },
+      [selector, kind] as const,
+    );
+  expect(await prevented('#content-heading', 'file')).toEqual([true, true]);
+  expect(await prevented('#content-heading', 'link')).toEqual([true, true]);
+  expect(await prevented('#f-url-url', 'file')).toEqual([true, true]);
+  expect(await prevented('#design-ecc', 'link')).toEqual([true, true]);
+  expect(await prevented('#f-url-url', 'link')).toEqual([false, false]);
+});
+
+test('Prüffehler beim PNG-Export: andere PNG-Grösse prüft neu und gibt den Export frei', async ({ page }) => {
+  const url = 'https://example.ch/';
+  const buttons = ['#export-png', '#export-svg', '#export-pdf'];
+  await page.fill('#f-url-url', url);
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+
+  // Canvas-Auslesen schlägt fehl, solange der Schalter gesetzt ist (z. B. zu wenig Speicher).
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.getImageData;
+    document.documentElement.dataset['failReadback'] = '1';
+    CanvasRenderingContext2D.prototype.getImageData = function (...args: Parameters<typeof original>) {
+      const { dataset } = document.documentElement;
+      dataset['readbacks'] = String(Number(dataset['readbacks'] ?? 0) + 1);
+      if (dataset['failReadback'] === '1') throw new Error('kein Speicher');
+      return original.apply(this, args);
+    };
+  });
+  await page.selectOption('#export-png-size', '4096');
+  await page.click('#export-png');
+  const alert = page.locator('#export [role=alert]');
+  await expect(alert).toContainText('choose a different PNG size');
+  for (const id of buttons) await expect(page.locator(id)).toBeDisabled();
+
+  // Fehler besteht weiter: Die Grössenwahl allein hebt die Sperre nicht auf.
+  await page.selectOption('#export-png-size', '2048');
+  await expect(page.locator('html')).toHaveAttribute('data-readbacks', '2');
+  await expect(alert).toContainText('internal error');
+  for (const id of buttons) await expect(page.locator(id)).toBeDisabled();
+
+  await page.evaluate(() => {
+    document.documentElement.dataset['failReadback'] = '0';
+  });
+  await page.selectOption('#export-png-size', '512');
+  await expect(page.locator('#export .note.ok')).toContainText(verified);
+  for (const id of buttons) await expect(page.locator(id)).toBeEnabled();
+  const png = await downloadBytes(page, '#export-png');
+  expect(await decodeImageFile(png.bytes)).toEqual(utf8(url));
+});

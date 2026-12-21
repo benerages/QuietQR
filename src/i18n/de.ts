@@ -199,7 +199,7 @@ export const de: Messages = {
   'verify.unavailable':
     'Achtung: Rücklesetest nicht möglich (Prüfmodul konnte nicht geladen werden). Der Export ist ungeprüft – den Code vor Gebrauch unbedingt mit einem Smartphone testen.',
   'verify.error':
-    'Achtung: Beim Rücklesetest ist ein Fehler aufgetreten. Der Export bleibt gesperrt – bitte erneut versuchen oder die Gestaltung anpassen.',
+    'Achtung: Beim Rücklesetest ist ein Fehler aufgetreten. Der Export bleibt gesperrt – eine andere PNG-Grösse wählen oder die Gestaltung anpassen.',
   'verify.blocked': 'Der Export ist gesperrt, bis der Rücklesetest besteht.',
   'verify.suggestions': 'Vorschläge:',
   'suggest.logo': 'Logo verkleinern oder entfernen.',

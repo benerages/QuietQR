@@ -107,7 +107,12 @@ export class ExportPanel {
         : DEFAULT_PNG_TARGET;
     this.pngSize.value = String(pngTarget);
     this.pngActual = el('p', { className: 'field-help', attrs: { id: 'export-png-actual' } });
-    this.pngSize.addEventListener('change', () => this.updatePngActual());
+    this.pngSize.addEventListener('change', () => {
+      this.updatePngActual();
+      // Ein PNG-Export kann nur an seiner Grösse scheitern (z. B. Speicher). Die Sperre gilt weiter,
+      // bis die neue Prüfung besteht.
+      if (this.result !== null && !isExportAllowed(this.result)) this.restartCheck();
+    });
 
     this.printSize = el(
       'select',
@@ -171,8 +176,13 @@ export class ExportPanel {
     this.updateButtons();
     this.updatePngActual();
     this.updatePrintInfo();
-    if (!changed) return;
+    if (changed) this.restartCheck();
+  }
 
+  /** Verwirft das bisherige Ergebnis (Export gesperrt) und prüft den aktuellen Stand neu. */
+  private restartCheck(): void {
+    const input = this.input;
+    if (input === null) return;
     this.generation++;
     this.check = null;
     this.result = null;

@@ -194,7 +194,7 @@ export const en = {
   'verify.unavailable':
     'Warning: readback check unavailable (decoder module could not be loaded). Export is unverified – be sure to test the code with a smartphone before use.',
   'verify.error':
-    'Warning: the readback check failed due to an internal error. Export is blocked – try again or adjust the design.',
+    'Warning: the readback check failed due to an internal error. Export is blocked – choose a different PNG size or adjust the design.',
   'verify.blocked': 'Export is blocked until the readback check passes.',
   'verify.suggestions': 'Suggestions:',
   'suggest.logo': 'Reduce or remove the logo.',

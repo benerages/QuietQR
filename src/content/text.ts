@@ -14,7 +14,6 @@ export const textContent: ContentType = {
       labelKey: 'field.text',
       kind: 'textarea',
       required: true,
-      maxLength: MAX_TEXT,
       helpKey: 'help.text',
     },
   ],

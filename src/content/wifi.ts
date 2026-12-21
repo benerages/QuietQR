@@ -36,7 +36,6 @@ export const wifiContent: ContentType = {
       labelKey: 'field.wifi.ssid',
       kind: 'text',
       required: true,
-      maxLength: MAX_SSID_BYTES,
       autocomplete: 'off',
     },
     {
@@ -55,7 +54,6 @@ export const wifiContent: ContentType = {
       labelKey: 'field.wifi.password',
       kind: 'password',
       required: true,
-      maxLength: MAX_WPA3_PASSWORD,
       autocomplete: 'off',
       visibleWhen: needsPassword,
     },

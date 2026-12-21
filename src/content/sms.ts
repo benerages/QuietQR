@@ -7,10 +7,7 @@ const MAX_MESSAGE = 1000;
 export const smsContent: ContentType = {
   id: 'sms',
   labelKey: 'type.sms',
-  fields: [
-    phoneField('field.sms.number'),
-    { name: 'message', labelKey: 'field.sms.message', kind: 'textarea', maxLength: MAX_MESSAGE },
-  ],
+  fields: [phoneField('field.sms.number'), { name: 'message', labelKey: 'field.sms.message', kind: 'textarea' }],
   defaults: { number: '', message: '' },
 
   encode(values) {

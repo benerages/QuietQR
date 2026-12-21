@@ -135,6 +135,11 @@ describe('nginx-Konfiguration', () => {
     expect(format).not.toMatch(/\$remote_addr|\$http_user_agent|\$request_uri|\$args|\$query_string|\$request\b/);
   });
 
+  it('komprimiert auch hinter Proxys mit HTTP/1.0 oder Via-Header', () => {
+    expect(conf).toMatch(/^\s*gzip_http_version 1\.0;/m);
+    expect(conf).toMatch(/^\s*gzip_proxied any;/m);
+  });
+
   it('liefert die HTML-Shell mit Cache-Control: no-store aus', () => {
     const rootBlock = /location \/ \{([\s\S]*?)\}/.exec(conf)?.[1] ?? '';
     expect(rootBlock).toContain('add_header Cache-Control "no-store" always;');
