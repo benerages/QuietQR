@@ -169,8 +169,9 @@ Lizenz: **MIT**.
 - **CI-Härtung:** Actions per SHA, `permissions: {}` global, je Job minimal und kommentiert, `persist-credentials: false`,
   keine Event-Daten in `run`, kein `pull_request_target`; Werkzeugversionen (Grype, Syft) als `# renovate:`-Env.
   Renovate: exakte Versionen, 3 Tage Wartefrist (Sicherheitsupdates sofort), `ignoreScripts`.
-- **Renovate-Automerge** (Entscheid Nutzer, Dez. 2026): Zeitfenster Sa+So ganztags (vorher «before 6am on monday» →
-  die Mend-App traf das Fenster nicht, nie ein PR), Lockfile-Pflege am 1.–3. des Monats. Minor/Patch/Pin/Digest,
+- **Renovate-Automerge** (Entscheid Nutzer, Dez. 2026): **kein Zeitfenster**, `prHourlyLimit: 0`: Die
+  Mend-App läuft zu selten für enge Fenster (Montagmorgen: nie ein PR; Wochenende: ein Lauf, zwei PRs). Höchstens
+  5 offene PRs, Lockfile-Pflege am 1.–3. des Monats. Minor/Patch/Pin/Digest,
   Lockfile-Pflege und Sicherheitsupdates mergt Renovate selbst per Squash (Autor bleibt `renovate[bot]`) bei grünen
   Checks; `platformAutomerge: false`, weil ohne Branch-Schutz GitHub sonst sofort mergen würde. Major von Hand;
   Runner-Major (`ubuntu-XX.04`) nur nach Freigabe im Dashboard; `engines` ausgenommen (Mindestversion).
