@@ -101,6 +101,12 @@ Lizenz: **MIT**.
   Typwechsel SMS↔Telefon das gleichnamige Feld `number` des neuen Typs). Regressionstest im E2E. 13 E2E.
 - **0.3.7:** Fehlerkorrektur als «Mindest-Fehlerkorrektur» mit Hilfetext; die kostenlose Anhebung (qrcodegen `boostEcl`)
   erscheint nur noch in der Infozeile («… Q (gewählt: M)»), nicht mehr als eigener Hinweis (Entscheid Nutzer). 14 E2E.
+- **0.3.9 (Code-Review, 21.12.2026):** Kein natives `maxlength` mehr (kürzte eingefügten Text still; der Encoder
+  meldet `error.tooLong`), «(0)» auch nach `0041`/`(+41)` entfernt, Text lässt sich in Textfelder ziehen, nach gescheitertem
+  PNG-Export prüft eine andere PNG-Grösse neu, vCard-Hinweis bei Nummern ohne Landesvorwahl, nginx komprimiert auch bei
+  HTTP/1.0 und Via. Release: `latest`/`x.y` nur vorwärts (`scripts/release-channels.sh`), nur Tags `vX.Y.Z`, Digest-Abschnitt
+  der Notes wird bei jedem Lauf ersetzt (`scripts/release-image-notes.sh`), grosse Commits in `patch-release.sh` richtig
+  eingeordnet. Release-Skripte getestet in `tests/release-scripts.test.ts`. 337 Unit-Tests, 18 E2E.
 - **Automatische Patch-Releases** (wie Pixsheaf, angepasst): `.github/workflows/patch-release.yml` + `scripts/patch-release.sh`,
   montags 05:17 UTC nach dem geplanten CI-Lauf. Release nur, wenn seit dem letzten Tag ausschliesslich Renovate-Commits
   (Autor `renovate[bot]`) bzw. Commits ausserhalb des Images (Doku, `.github/`, `renovate.json`, Release-Skripte) vorliegen **oder** das veröffentlichte Image Grype-Befunde ab «high» mit

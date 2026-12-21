@@ -65,7 +65,7 @@ Patch releases are also cut automatically: Renovate merges non-major dependency 
 
 | Tag | Meaning |
 |---|---|
-| `x.y.z`, `x.y`, `latest` | Releases (git tags `vx.y.z`) |
+| `x.y.z`, `x.y`, `latest` | Releases (git tags `vx.y.z`); `x.y` and `latest` only move forward |
 | `sha-<commit>` | Release commit |
 
 To verify the build provenance and SBOM attestations yourself (requires [GitHub CLI `gh`](https://cli.github.com/)):

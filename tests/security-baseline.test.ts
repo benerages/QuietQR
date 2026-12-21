@@ -275,6 +275,34 @@ describe.skipIf(!existsSync(workflowDir))('CI (GitHub Actions)', () => {
   });
 });
 
+describe.skipIf(!existsSync(workflowDir))('Release-Job (ci.yml)', () => {
+  const ci = existsSync(workflowDir) ? read('.github/workflows/ci.yml') : '';
+  const publish = ci.slice(ci.indexOf('\n  publish:'));
+
+  it('startet nur bei Tags der Form vX.Y.Z, nicht bei Vorabversionen', () => {
+    expect(ci).toContain('tags: ["v[0-9]+.[0-9]+.[0-9]+"]');
+  });
+
+  it('prüft den Tag, bevor irgendetwas veröffentlicht wird', () => {
+    const check = publish.indexOf('scripts/release-channels.sh');
+    expect(check).toBeGreaterThan(0);
+    expect(check).toBeLessThan(publish.indexOf('docker/login-action@'));
+  });
+
+  it('setzt «latest» und «x.y» nur, wenn der Tag die neueste Version ist', () => {
+    expect(publish).toMatch(/flavor: \|\s+latest=false/);
+    expect(publish).toMatch(/type=raw,value=latest,enable=\$\{\{ steps\.channels\.outputs\.latest \}\}/);
+    expect(publish).toMatch(
+      /type=semver,pattern=\{\{major\}\}\.\{\{minor\}\},enable=\$\{\{ steps\.channels\.outputs\.minor \}\}/,
+    );
+  });
+
+  it('ersetzt den Image-Abschnitt der Release-Notes bei jedem Lauf', () => {
+    expect(publish).toContain('scripts/release-image-notes.sh');
+    expect(publish).not.toContain('if ! grep -q "ghcr.io/benerages/quietqr"');
+  });
+});
+
 describe('Trojan-Source-Schutz', () => {
   // Unsichtbare oder richtungsändernde Unicode-Zeichen im Quelltext können Code
   // anders aussehen lassen, als er ausgeführt wird (CVE-2021-42574).

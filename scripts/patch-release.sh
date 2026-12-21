@@ -37,8 +37,11 @@ note() {
 
 # Ändert der Commit nur Dateien, die auf das Muster passen?
 only_files() {
-  local commit=$1 pattern=$2
-  ! git diff-tree --no-commit-id --name-only -r "$commit" | grep -qvE "$pattern"
+  local commit=$1 pattern=$2 files
+  # Zuerst vollständig einlesen: «git … | grep -q» bricht git bei langen Listen per SIGPIPE ab,
+  # und mit pipefail und «!» würde daraus fälschlich «ja».
+  files=$(git diff-tree --no-commit-id --name-only -r "$commit") || return 1
+  [[ -z $files ]] || ! grep -qvE "$pattern" <<<"$files"
 }
 
 sha=$(git rev-parse HEAD)
@@ -66,7 +69,7 @@ if [[ $pkg_version != "$version" ]]; then
 fi
 
 # Commits seit dem letzten Tag einordnen.
-not_in_image='(\.md$|^\.github/|^renovate\.json$|^scripts/(patch-release|release-notes)\.sh$)'
+not_in_image='(\.md$|^\.github/|^renovate\.json$|^scripts/(patch-release|release-[a-z-]+)\.sh$)'
 updates=()
 docs=()
 manual=()
