@@ -31,7 +31,8 @@ function run(command: string, args: string[], options: { input?: string; env?: R
       ...options.env,
     },
   });
-  if (result.error) throw result.error;
+  // EPIPE: Das Skript hat sich beendet, ohne stdin fertig zu lesen. Der Exit-Status ist trotzdem gültig.
+  if (result.error && (result.error as NodeJS.ErrnoException).code !== 'EPIPE') throw result.error;
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -185,6 +186,9 @@ describe.skipIf(inDockerBuild)('release-image-notes.sh: Image-Abschnitt der Rele
   });
 
   it('lehnt einen ungültigen Digest ab', () => {
-    expect(script('release-image-notes.sh', ['1.2.3', ''], { input: 'x' }).status).not.toBe(0);
+    // Grosse Eingabe: Das Skript endet sicher, bevor alles geschrieben ist (EPIPE).
+    const input = 'x'.repeat(1_000_000);
+    expect(script('release-image-notes.sh', ['1.2.3', ''], { input }).status).toBe(1);
+    expect(script('release-image-notes.sh', ['1.2.3', 'sha256:abc'], { input }).status).toBe(1);
   });
 });
