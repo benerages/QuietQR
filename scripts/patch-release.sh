@@ -8,7 +8,7 @@
 #      gibt (ein Neubau holt sie über «apk upgrade», auch ohne Commit).
 # Änderungen von Personen (Funktionen, Korrekturen) wählen ihre Version selbst: Liegen
 # solche seit dem letzten Tag vor, wird nichts veröffentlicht. Commits, die das Image nicht
-# berühren (Doku *.md, Workflows, renovate.json, Release-Skripte), sowie die Release- und
+# berühren (Doku *.md, Tests, Workflows, renovate.json, Release-Skripte), sowie die Release- und
 # Pin-Commits zählen nicht.
 #
 # Ablauf: package.json/package-lock.json per API-Commit auf main hochzählen («Release x.y.z»),
@@ -69,7 +69,7 @@ if [[ $pkg_version != "$version" ]]; then
 fi
 
 # Commits seit dem letzten Tag einordnen.
-not_in_image='(\.md$|^\.github/|^renovate\.json$|^scripts/(patch-release|release-[a-z-]+)\.sh$)'
+not_in_image='(\.md$|^(\.github|tests|e2e)/|^renovate\.json$|^scripts/(patch-release|release-[a-z-]+)\.sh$)'
 updates=()
 docs=()
 manual=()
@@ -164,7 +164,7 @@ if [[ ${#updates[@]} -gt 0 ]]; then
   body+=$(printf -- '- %s\n' "${updates[@]}")$'\n'
 fi
 if [[ ${#docs[@]} -gt 0 ]]; then
-  body+=$'\n'"### Documentation and CI"$'\n\n'
+  body+=$'\n'"### Documentation, tests, and CI"$'\n\n'
   body+=$(printf -- '- %s\n' "${docs[@]}")$'\n'
 fi
 

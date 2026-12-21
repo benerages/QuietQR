@@ -103,7 +103,17 @@ describe.skipIf(inDockerBuild)('patch-release.sh: Einordnung der Commits', () =>
     commit('person', 'Harden release scripts', { 'scripts/release-channels.sh': 'x' });
     const output = decide();
     expect(output).toContain('Releasing 1.0.1');
-    expect(output).toMatch(/### Documentation and CI\s+- Update docs\s+- Harden release scripts/);
+    expect(output).toMatch(/### Documentation, tests, and CI\s+- Update docs\s+- Harden release scripts/);
+  });
+
+  it('zählt reine Test-Commits nicht als Änderung am Image', () => {
+    commit('person', 'Fix a flaky test', { 'tests/a.test.ts': 'x', 'e2e/app.spec.ts': 'x' });
+    expect(decide()).toContain('Releasing 1.0.1');
+  });
+
+  it('hält Commits zurück, die neben Tests auch die App ändern', () => {
+    commit('person', 'Change app and tests', { 'tests/a.test.ts': 'x', 'src/tests/a.ts': 'x' });
+    expect(decide()).toMatch(/release by hand:\s+Change app and tests/);
   });
 
   it('hält kleine Commits von Personen zurück', () => {
