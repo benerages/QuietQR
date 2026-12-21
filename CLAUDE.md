@@ -174,6 +174,10 @@ Lizenz: **MIT**.
   Lockfile-Pflege und Sicherheitsupdates mergt Renovate selbst per Squash (Autor bleibt `renovate[bot]`) bei grünen
   Checks; `platformAutomerge: false`, weil ohne Branch-Schutz GitHub sonst sofort mergen würde. Major von Hand;
   Runner-Major (`ubuntu-XX.04`) nur nach Freigabe im Dashboard; `engines` ausgenommen (Mindestversion).
+- **Rulesets** (Entscheid Nutzer, 21.12.2026): «main» = kein Löschen, kein Force-Push, lineare Historie; «Release-Tags»
+  (`refs/tags/v*`) = kein Löschen, kein Verschieben (Anlegen erlaubt). Bypass je nur Repository-Admin. PR-Pflicht und
+  Pflicht-Checks fehlen bewusst: GitHub lehnt die App `github-actions` als Bypass ab (HTTP 422), und `GITHUB_TOKEN` muss
+  Release- und Pin-Commit direkt auf main schreiben. Die Checks vor dem Merge erzwingt nur Renovate selbst.
 
 - Dokumentation (README, SECURITY.md) und `compose.yaml`-Kommentare **englisch und generisch**: kein Host-OS, kein
   bestimmter Reverse Proxy (Entscheid Nutzer). Code-Kommentare und Oberfläche bleiben deutsch.
@@ -189,10 +193,8 @@ Lizenz: **MIT**.
 - Läuft NPMplus mit `network_mode: host`? Dann Variante mit Binding nur an `127.0.0.1` aus
   `compose.yaml` verwenden statt internem Netz.
 - GitHub-Repo anlegen (öffentlich empfohlen) und Einstellungen gemäss Chat-Empfehlung setzen.
-- Nach dem ersten Renovate-Automerge prüfen, ob der Montagslauf von patch-release wirklich 0.3.8 taggt und veröffentlicht
-  (Release-Pfad bisher nur im Probelauf). Branch-Schutz später nur so, dass `GITHUB_TOKEN` (Release-/Pin-Commit) weiter
-  auf main schreiben darf.
-- Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden);
-  Branch-Schutz für `main` mit Pflicht-Checks.
+- Ersten Renovate-Automerge prüfen (bis 21.12.2026 noch keiner). Der Release-Pfad selbst ist bestätigt: 0.3.8 wurde am
+  21.12.2026 automatisch veröffentlicht (busybox-CVEs).
+- Renovate-App installieren; nach dem ersten Publish das GHCR-Paket auf «public» stellen (oder Host per Token anmelden).
 - Real-Device-Test: `T:SAE` (WPA3) und `sms:` mit Text auf iPhone und Android; zusätzlich Umlaute ohne ECI und
   runde Positionsmarker mit Logo (zbar scheitert dort teils, zxing nicht).
