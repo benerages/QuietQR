@@ -24,8 +24,7 @@ import {
 export type LoadError = InspectError | 'decode';
 
 export type LoadResult =
-  | { readonly ok: true; readonly logo: LogoImage }
-  | { readonly ok: false; readonly error: LoadError };
+  { readonly ok: true; readonly logo: LogoImage } | { readonly ok: false; readonly error: LoadError };
 
 function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
