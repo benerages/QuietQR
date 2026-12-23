@@ -27,6 +27,6 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "zxing-wasm": "3.1.8"
+    "zxing-wasm": "3.1.9"
   }
 }
