@@ -30,7 +30,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/benerages/quietqr
   # renovate: datasource=github-releases depName=anchore/grype
-  GRYPE_VERSION: v0.122.1
+  GRYPE_VERSION: v0.124.0
 
 jobs:
   release:

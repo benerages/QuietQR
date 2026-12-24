@@ -36,9 +36,9 @@ env:
   NODE_VERSION: "26"
   IMAGE: ghcr.io/benerages/quietqr
   # renovate: datasource=github-releases depName=anchore/grype
-  GRYPE_VERSION: v0.122.1
+  GRYPE_VERSION: v0.124.0
   # renovate: datasource=github-releases depName=anchore/syft
-  SYFT_VERSION: v1.57.2
+  SYFT_VERSION: v1.58.0
 
 jobs:
   check:
