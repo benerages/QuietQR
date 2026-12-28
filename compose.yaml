@@ -15,7 +15,7 @@ services:
     # Option A (default, recommended): prebuilt, attested multi-arch image from GHCR,
     # pinned by digest so `docker compose up -d` works out of the box.
     # You can verify its Sigstore attestation with `gh attestation verify` (see README).
-    image: ghcr.io/benerages/quietqr:0.3.9@sha256:c40218615e084e570bac76464690004b5b428c0608f7c23ee10f5710235ce3bc
+    image: ghcr.io/benerages/quietqr:0.3.10@sha256:30190a4ec4533513bdfd7bfe4d07708351ca0231a6d4311a35b187128c9a57a1
 
     # Option B: build locally from source instead of pulling from GHCR.
     # Comment out `image:` above and uncomment the block below:
